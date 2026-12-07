@@ -245,6 +245,15 @@
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<div id="inapp" style="display:none;position:fixed;left:50%;top:9vh;transform:translateX(-50%);z-index:40;background:#fff;color:#2a1400;border-radius:22px;padding:1em 1.4em;box-shadow:0 20px 60px rgba(0,0,0,.5);max-width:92vw;text-align:center;font-weight:700">
+  <div style="font-size:1.1em;margin-bottom:.6em">🌐 메신저 안에서 열렸어요. 크롬(웹 브라우저)에서 열어야 TV 화면처럼 보여요.</div>
+  <div class="row">
+    <button class="btn" id="openChrome" style="font-size:1em">크롬으로 열기</button>
+    <button class="btn ghost" id="copyUrl" style="font-size:1em;color:#2a1400;border-color:#ddd">주소 복사</button>
+    <button class="btn ghost" id="closeInapp" style="font-size:1em;color:#2a1400;border-color:#ddd">그냥 보기</button>
+  </div>
+  <div id="uaLine" style="display:none;font-size:.7em;color:#888;margin-top:.6em;word-break:break-all"></div>
+</div>
 
 <script>
 /* ===== 설정 ===== */
@@ -714,6 +723,36 @@ setInterval(() => {
   if(cur==='s-start' || $('modal').classList.contains('on')) return;
   if(Date.now() - lastInput > (IDLE_MS[cur] || IDLE_MS.default)){ game = null; show('s-start'); }
 }, 5000);
+
+/* ===== 사내 메신저(센스톡) 등 앱 안 브라우저에서 열렸을 때: 크롬으로 열기 안내 ===== */
+(function(){
+  const ua = navigator.userAgent;
+  const isAndroid = /Android/i.test(ua), isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const inApp = /SensTalk|Sens ?Talk|센스톡|isens|KAKAOTALK|NAVER|Line\/|Electron\/|; wv\)/i.test(ua)
+             || (isIOS && !/Safari\//.test(ua));
+  const showUA = qs('ua') === '1';
+  if(!(inApp || showUA) || qs('inapp') === 'no') return;
+  const url = location.href.replace(/([?&])ua=1&?/, '$1').replace(/[?&]$/, '');
+  $('inapp').style.display = 'block';
+  if(showUA){ $('uaLine').style.display = 'block'; $('uaLine').textContent = 'UA: ' + ua; }
+  $('openChrome').onclick = () => {
+    if(isAndroid){
+      location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+    } else if(isIOS){
+      location.href = url.replace(/^https:\/\//, 'googlechromes://');
+    } else {
+      // PC 메신저는 새 창 요청을 기본 브라우저로 넘기는 경우가 많습니다.
+      const w = window.open(url, '_blank', 'noopener');
+      if(!w) toast('열리지 않으면 "주소 복사" 후 크롬 주소창에 붙여넣어 주세요');
+    }
+  };
+  $('copyUrl').onclick = async () => {
+    try{ await navigator.clipboard.writeText(url); }
+    catch(e){ const t=document.createElement('textarea'); t.value=url; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+    toast('주소를 복사했어요. 크롬 주소창에 붙여넣어 주세요');
+  };
+  $('closeInapp').onclick = () => $('inapp').style.display = 'none';
+})();
 
 /* ===== 시작 ===== */
 setStore(qs('store') || localStorage.getItem('bt_store') || '');
