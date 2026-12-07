@@ -422,9 +422,11 @@ function result(){
   $('tDiff').innerHTML = diff.slice(0,3).map(q=>'<span class="tag no">⚡ '+esc(q)+'</span>').join('');
   $('tMission').textContent = T.m;
   $('storeLine').innerHTML = '📍 <span class="honey">'+esc(store)+'</span> 이름으로 대항전에 기록 중…';
-  let cur=0; const ring=$('ring');
-  const tick=()=>{ cur=Math.min(pct,cur+2); $('pct').textContent=cur; ring.style.setProperty('--p',cur); if(cur<pct) requestAnimationFrame(tick); else if(pct>=70) confetti(); };
-  tick();
+  const ring=$('ring'), t0=performance.now(), DUR=1500;
+  const tick=()=>{ const k=Math.min(1,(performance.now()-t0)/DUR), cur=Math.round(pct*(1-Math.pow(1-k,3)));
+    $('pct').textContent=cur; ring.style.setProperty('--p',cur);
+    if(k<1) requestAnimationFrame(tick); else if(pct>=70) confetti(); };
+  tick(); setTimeout(()=>{ $('pct').textContent=pct; ring.style.setProperty('--p',pct); }, DUR+100);
   submitRecord({store, couple:game.name, sync:pct, type:T.t});
 }
 $('againBtn').onclick = () => { $('coupleName').value = game ? game.name : randomName(); show('s-name'); };
