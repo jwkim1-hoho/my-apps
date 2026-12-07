@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>허니박스 커플 싱크로 · 전국 지점 대항전</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root{
+    --bg1:#1b1033; --bg2:#2d1650; --honey:#ffc83d; --honey2:#ff9f1c; --pink:#ff5d8f; --mint:#3ddc97;
+    --ink:#fff; --muted:rgba(255,255,255,.62); --card:rgba(255,255,255,.08); --line:rgba(255,255,255,.14);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:var(--ink);
+    background:radial-gradient(1200px 700px at 15% 10%,#4a1f6e 0,transparent 60%),
+               radial-gradient(900px 600px at 90% 90%,#6b1d4a 0,transparent 60%),
+               linear-gradient(160deg,var(--bg1),var(--bg2));
+    overflow:hidden;font-size:clamp(14px,1.25vw,26px);user-select:none;
+  }
+  .hex{position:fixed;inset:0;pointer-events:none;opacity:.07;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100' viewBox='0 0 56 100'%3E%3Cpath d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100' fill='none' stroke='%23ffc83d' stroke-width='2'/%3E%3C/svg%3E");}
+  .screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:3vh 4vw;gap:2.4vh;animation:fade .45s ease}
+  .screen.on{display:flex}
+  @keyframes fade{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  h1{font-size:4.2em;font-weight:900;letter-spacing:-.03em;line-height:1.1;text-align:center}
+  h2{font-size:2.4em;font-weight:800;letter-spacing:-.02em;text-align:center}
+  .honey{color:var(--honey)} .pinkc{color:var(--pink)}
+  .sub{color:var(--muted);font-size:1.15em;text-align:center}
+  .btn{font:inherit;font-weight:800;font-size:1.35em;border:0;border-radius:999px;padding:.85em 2.2em;cursor:pointer;
+    background:linear-gradient(135deg,var(--honey),var(--honey2));color:#2a1400;box-shadow:0 10px 30px rgba(255,170,30,.35);
+    transition:transform .12s, box-shadow .12s;outline:none}
+  .btn:hover,.btn:focus-visible{transform:translateY(-3px) scale(1.03);box-shadow:0 14px 40px rgba(255,170,30,.55)}
+  .btn.ghost{background:var(--card);color:var(--ink);box-shadow:none;border:2px solid var(--line)}
+  .btn.ghost:hover,.btn.ghost:focus-visible{border-color:var(--honey)}
+  .row{display:flex;gap:1.2vw;align-items:center;justify-content:center;flex-wrap:wrap}
+  .badge{display:inline-flex;align-items:center;gap:.4em;padding:.35em .9em;border-radius:999px;background:var(--card);border:1px solid var(--line);font-weight:700;font-size:.95em}
+  .topbar{position:fixed;top:2vh;left:2vw;right:2vw;display:flex;justify-content:space-between;align-items:center;z-index:5;pointer-events:none}
+  .topbar > *{pointer-events:auto}
+  .logo{font-weight:900;font-size:1.1em;letter-spacing:-.02em}
+  .logo b{color:var(--honey)}
+  .gear{background:none;border:0;color:var(--muted);font:inherit;cursor:pointer;font-size:.95em}
+  .gear:hover{color:var(--ink)}
+
+  /* start */
+  .hero-emoji{font-size:5.5em;animation:bob 2.4s ease-in-out infinite}
+  @keyframes bob{50%{transform:translateY(-12px) rotate(-4deg)}}
+  .mini-rank{display:flex;gap:1vw;margin-top:1vh}
+  .mini-rank .m{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:.8em 1.4em;min-width:11em;text-align:center}
+  .mini-rank .m .p{font-size:.85em;color:var(--muted)} .mini-rank .m .s{font-weight:900;font-size:1.5em;color:var(--honey)}
+
+  /* name */
+  .namebox{display:flex;gap:.6em;align-items:center}
+  input.name{font:inherit;font-size:1.8em;font-weight:800;text-align:center;width:13em;padding:.45em .6em;border-radius:20px;border:3px solid var(--line);background:rgba(0,0,0,.25);color:var(--ink);outline:none}
+  input.name:focus{border-color:var(--honey)}
+  .dice{font-size:2em;background:var(--card);border:2px solid var(--line);border-radius:18px;width:2.2em;height:2.2em;cursor:pointer}
+  .dice:hover{border-color:var(--honey)}
+
+  /* question */
+  .progress{width:60vw;height:12px;border-radius:99px;background:var(--card);overflow:hidden}
+  .progress i{display:block;height:100%;background:linear-gradient(90deg,var(--honey),var(--pink));transition:width .35s}
+  .who{font-size:1.2em;font-weight:800;padding:.4em 1.2em;border-radius:999px}
+  .who.p1{background:rgba(255,200,61,.18);color:var(--honey)} .who.p2{background:rgba(255,93,143,.18);color:var(--pink)}
+  .qtext{font-size:2.9em;font-weight:900;text-align:center;letter-spacing:-.02em;max-width:80vw;line-height:1.25}
+  .choices{display:grid;grid-template-columns:1fr 1fr;gap:2.5vw;width:min(80vw,1500px)}
+  .choice{font:inherit;cursor:pointer;border-radius:32px;padding:3.5vh 2vw;border:4px solid transparent;color:var(--ink);
+    background:var(--card);display:flex;flex-direction:column;align-items:center;gap:1.4vh;transition:transform .15s,border-color .15s,background .15s;outline:none}
+  .choice .e{font-size:4.2em} .choice .t{font-size:1.9em;font-weight:900;letter-spacing:-.02em}
+  .choice .k{font-size:.85em;color:var(--muted);font-weight:700}
+  .choice:hover,.choice:focus-visible{transform:translateY(-6px);border-color:var(--honey);background:rgba(255,200,61,.12)}
+  .choice.picked{border-color:var(--honey);background:rgba(255,200,61,.25);transform:scale(1.04)}
+  .peek{font-size:1.05em;color:var(--muted)}
+
+  /* swap */
+  .swap-emoji{font-size:6em}
+
+  /* reveal */
+  .reveal-list{display:grid;grid-template-columns:1fr 1fr;gap:1.2vh 2vw;width:min(88vw,1600px)}
+  .rv{display:flex;align-items:center;gap:1em;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:.7em 1em;opacity:0;transform:translateY(10px);transition:all .35s}
+  .rv.show{opacity:1;transform:none}
+  .rv.ok{border-color:rgba(61,220,151,.6);background:rgba(61,220,151,.1)}
+  .rv .mk{font-size:1.6em;width:1.4em;text-align:center}
+  .rv .q{flex:1;font-weight:700;font-size:.95em}
+  .rv .a{font-size:.85em;color:var(--muted);text-align:right;line-height:1.4}
+  .rv .a b{color:var(--honey)} .rv .a em{font-style:normal;color:var(--pink);font-weight:700}
+
+  /* result */
+  .result{display:grid;grid-template-columns:auto 1fr;gap:3vw;align-items:center;width:min(88vw,1600px)}
+  .ring{--p:0;width:22vw;max-width:420px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
+    background:conic-gradient(var(--honey) calc(var(--p)*1%),rgba(255,255,255,.08) 0);position:relative}
+  .ring::after{content:"";position:absolute;inset:7%;border-radius:50%;background:var(--bg1)}
+  .ring .v{position:relative;z-index:1;text-align:center}
+  .ring .num{font-size:5em;font-weight:900;line-height:1} .ring .lbl{color:var(--muted);font-weight:700}
+  .tcard{background:var(--card);border:2px solid var(--line);border-radius:28px;padding:3vh 2.5vw;display:flex;flex-direction:column;gap:1.4vh}
+  .tcard .te{font-size:3em} .tcard .tt{font-size:2.3em;font-weight:900;letter-spacing:-.02em}
+  .tcard .td{color:var(--muted);font-size:1.1em;line-height:1.5}
+  .tags{display:flex;flex-wrap:wrap;gap:.5em}
+  .tag{padding:.3em .8em;border-radius:999px;font-weight:700;font-size:.9em;background:rgba(61,220,151,.15);color:var(--mint)}
+  .tag.no{background:rgba(255,93,143,.15);color:var(--pink)}
+  .mission{border-top:1px dashed var(--line);padding-top:1.2vh;font-weight:700}
+  .storeline{font-size:1.15em;font-weight:700}
+
+  /* ranking */
+  .rankwrap{display:grid;grid-template-columns:1.25fr 1fr;gap:2.5vw;width:min(92vw,1700px)}
+  .panel{background:var(--card);border:2px solid var(--line);border-radius:28px;padding:2.6vh 2vw;display:flex;flex-direction:column;gap:1.2vh}
+  .panel h3{font-size:1.5em;font-weight:900;display:flex;justify-content:space-between;align-items:baseline}
+  .panel h3 small{font-size:.55em;color:var(--muted);font-weight:600}
+  .sr{display:grid;grid-template-columns:2.2em 8em 1fr 6.5em;align-items:center;gap:.8em;padding:.45em .3em;border-radius:12px}
+  .sr.mine{background:rgba(255,200,61,.14);outline:2px solid rgba(255,200,61,.5)}
+  .sr .rk{font-weight:900;font-size:1.3em;text-align:center}
+  .sr .nm{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bar{height:1.1em;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--honey),var(--pink));width:0;transition:width 1s ease}
+  .sr .sc{text-align:right;font-weight:900;color:var(--honey)} .sr .sc small{display:block;color:var(--muted);font-weight:600;font-size:.7em}
+  .cr{display:grid;grid-template-columns:2.2em 1fr auto;gap:.8em;align-items:center;padding:.4em .3em;border-radius:12px}
+  .cr .nm small{color:var(--muted);font-weight:600;margin-left:.4em}
+  .cr.me{background:rgba(255,93,143,.15)}
+  .empty{color:var(--muted);text-align:center;padding:3vh 0}
+  .note{font-size:.8em;color:var(--muted);text-align:center}
+
+  /* settings modal */
+  .modal{position:fixed;inset:0;background:rgba(10,5,20,.8);display:none;align-items:center;justify-content:center;z-index:20}
+  .modal.on{display:flex}
+  .modal .box{background:var(--bg2);border:2px solid var(--line);border-radius:28px;padding:4vh 3vw;display:flex;flex-direction:column;gap:2vh;align-items:center;min-width:40vw}
+  .toast{position:fixed;bottom:3vh;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);padding:.6em 1.4em;border-radius:999px;font-weight:700;opacity:0;transition:opacity .3s;z-index:30}
+  .toast.on{opacity:1}
+  .confetti{position:fixed;top:-5vh;font-size:2em;pointer-events:none;z-index:15;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(115vh) rotate(540deg)}}
+</style>
+</head>
+<body>
+<div class="hex"></div>
+<div class="topbar">
+  <div class="logo">🍯 <b>HONEY</b>BOX · 커플 싱크로</div>
+  <div class="row">
+    <span class="badge" id="storeBadge">📍 지점 미설정</span>
+    <button class="gear" id="gearBtn" title="지점 설정">⚙ 설정</button>
+  </div>
+</div>
+
+<!-- 1. 시작 -->
+<section class="screen on" id="s-start">
+  <div class="hero-emoji">💑</div>
+  <h1>우리 둘, <span class="honey">몇 %</span> 통할까?</h1>
+  <p class="sub">10개의 밸런스 질문에 각자 몰래 답하고, 싱크로율을 확인하세요.<br>점수는 <b class="honey">전국 벌툰 지점 대항전</b>에 우리 지점 이름으로 올라갑니다!</p>
+  <div class="row">
+    <button class="btn" id="startBtn" autofocus>▶ 게임 시작</button>
+    <button class="btn ghost" id="rankBtn">🏆 지점 대항전 보기</button>
+  </div>
+  <div class="mini-rank" id="miniRank"></div>
+</section>
+
+<!-- 2. 커플 이름 -->
+<section class="screen" id="s-name">
+  <h2>우리 커플 이름은?</h2>
+  <p class="sub">랭킹에 표시될 이름이에요. 🎲를 누르면 자동으로 지어 드려요.</p>
+  <div class="namebox">
+    <input class="name" id="coupleName" maxlength="12" placeholder="예) 꿀떡커플">
+    <button class="dice" id="diceBtn" title="이름 자동 생성">🎲</button>
+  </div>
+  <div class="row">
+    <button class="btn ghost" data-go="s-start">← 처음으로</button>
+    <button class="btn" id="nameOk">다음 ▶</button>
+  </div>
+</section>
+
+<!-- 3. 안내 (플레이어 전환) -->
+<section class="screen" id="s-swap">
+  <div class="swap-emoji" id="swapEmoji">🙈</div>
+  <h2 id="swapTitle"></h2>
+  <p class="sub" id="swapSub"></p>
+  <button class="btn" id="swapOk">준비 완료!</button>
+</section>
+
+<!-- 4. 질문 -->
+<section class="screen" id="s-q">
+  <div class="row"><span class="who" id="whoTag"></span><span class="badge" id="qCount"></span></div>
+  <div class="progress"><i id="qBar"></i></div>
+  <div class="qtext" id="qText"></div>
+  <div class="choices">
+    <button class="choice" id="chA"><span class="e"></span><span class="t"></span><span class="k">← 또는 1</span></button>
+    <button class="choice" id="chB"><span class="e"></span><span class="t"></span><span class="k">→ 또는 2</span></button>
+  </div>
+  <p class="peek">🙈 옆 사람은 화면을 보지 마세요!</p>
+</section>
+
+<!-- 5. 공개 -->
+<section class="screen" id="s-reveal">
+  <h2>두구두구… <span class="honey">정답 공개</span></h2>
+  <div class="reveal-list" id="revealList"></div>
+  <button class="btn" id="toResult" style="visibility:hidden">결과 보기 ▶</button>
+</section>
+
+<!-- 6. 결과 -->
+<section class="screen" id="s-result">
+  <div class="result">
+    <div class="ring" id="ring"><div class="v"><div class="num"><span id="pct">0</span>%</div><div class="lbl">싱크로율</div></div></div>
+    <div class="tcard">
+      <div class="te" id="tEmoji"></div>
+      <div class="tt" id="tTitle"></div>
+      <div class="td" id="tDesc"></div>
+      <div class="tags" id="tSame"></div>
+      <div class="tags" id="tDiff"></div>
+      <div class="mission" id="tMission"></div>
+      <div class="storeline" id="storeLine"></div>
+    </div>
+  </div>
+  <div class="row">
+    <button class="btn ghost" id="againBtn">↺ 다시 하기</button>
+    <button class="btn" id="seeRank">🏆 지점 대항전 보기</button>
+  </div>
+</section>
+
+<!-- 7. 랭킹 -->
+<section class="screen" id="s-rank">
+  <h2>🏆 전국 벌툰 <span class="honey">커플 싱크로</span> 지점 대항전</h2>
+  <p class="sub" id="rankPeriod"></p>
+  <div class="rankwrap">
+    <div class="panel">
+      <h3>지점 순위 <small>대항전 점수 = 보정 평균 싱크로율</small></h3>
+      <div id="storeRank"></div>
+    </div>
+    <div class="panel">
+      <h3>싱크로 TOP 커플 <small>이번 달 · 전국</small></h3>
+      <div id="coupleRank"></div>
+    </div>
+  </div>
+  <p class="note" id="rankNote"></p>
+  <div class="row">
+    <button class="btn" data-go="s-start">처음으로</button>
+  </div>
+</section>
+
+<!-- 설정 -->
+<div class="modal" id="modal">
+  <div class="box">
+    <h2>📍 이 TV의 지점</h2>
+    <p class="sub">한 번만 설정하면 이 TV에 저장됩니다.<br>주소 뒤에 <b>?store=지점이름</b>을 붙여도 자동으로 설정돼요.</p>
+    <input class="name" id="storeInput" maxlength="12" placeholder="예) 벌툰 ○○점">
+    <div class="row">
+      <button class="btn ghost" id="modalCancel">닫기</button>
+      <button class="btn" id="modalSave">저장</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== 설정 ===== */
+// 전국 랭킹 서버(Apps Script 웹앱) 주소. 비어 있으면 이 TV에만 기록됩니다.
+const RANK_API = '';
+const QUESTIONS_PER_GAME = 10;
+const PRIOR_N = 5, PRIOR_MEAN = 50; // 커플 수가 적은 지점의 점수 튐 방지(보정 평균)
+
+const BANK = [
+  ['여행 갈 때 우리는?', ['📋','분 단위 계획'], ['🎒','가서 정하기']],
+  ['주말 데이트는?', ['🛋️','집에서 뒹굴'], ['🚗','무조건 밖으로']],
+  ['싸웠을 때 나는?', ['💬','바로 대화로 풀기'], ['🕰️','혼자 식힐 시간']],
+  ['치킨 시키면?', ['🍗','후라이드'], ['🌶️','양념']],
+  ['연락 스타일은?', ['📱','수시로 카톡'], ['☎️','중요할 때만']],
+  ['기념일 선물은?', ['🎁','깜짝 서프라이즈'], ['🛍️','갖고 싶은 거 직접']],
+  ['영화 볼 때 장르는?', ['😱','공포·스릴러'], ['🥹','로맨스·감동']],
+  ['보드게임 할 때 나는?', ['🔥','이기려고 진심'], ['😆','지든 말든 즐겁게']],
+  ['아침형 vs 저녁형?', ['🌅','아침형 인간'], ['🌙','올빼미형']],
+  ['카페에 가면?', ['🧋','늘 먹던 메뉴'], ['✨','신메뉴 도전']],
+  ['애정 표현은?', ['🗣️','말로 표현'], ['🤲','행동으로 표현']],
+  ['돈 관리는?', ['🐷','알뜰하게 저축'], ['💸','쓸 땐 화끈하게']],
+  ['휴가 여행지는?', ['🏖️','바다'], ['⛰️','산·숲']],
+  ['사진 찍을 때 나는?', ['📸','찍는 사람'], ['🙆','찍히는 사람']],
+  ['더 무서운 건?', ['🪳','바퀴벌레 한 마리'], ['🐭','쥐 한 마리']],
+  ['라면 끓일 때?', ['🍜','꼬들 면'], ['🫕','푹 퍼진 면']],
+  ['부먹 vs 찍먹?', ['🥣','부먹'], ['🥢','찍먹']],
+  ['넷플릭스 고를 때?', ['⏱️','5분 안에 결정'], ['🔎','30분 넘게 탐색']],
+  ['결혼식은?', ['💒','스몰웨딩'], ['🎉','성대하게']],
+  ['깻잎 논쟁, 떼줘도 된다?', ['🙆','괜찮아'], ['🙅','절대 안 돼']],
+  ['연인의 옛 연인 얘기?', ['👂','궁금하다'], ['🙉','듣기 싫다']],
+  ['둘 중 하나만?', ['🍰','평생 디저트 금지'], ['🍺','평생 야식 금지']],
+  ['약속에 늦을 것 같으면?', ['🏃','미리 연락'], ['😅','도착해서 사과']],
+  ['반려동물 키운다면?', ['🐶','강아지'], ['🐱','고양이']],
+  ['나랑 더 잘 맞는 계절?', ['☀️','여름'], ['❄️','겨울']],
+  ['맛집 웨이팅 1시간?', ['⏳','기다린다'], ['🚶','다른 데 간다']],
+  ['둘만의 시간 vs 친구들과?', ['💑','둘이서만'], ['👯','다 같이 왁자지껄']],
+  ['10억이 생기면?', ['🏠','집부터 산다'], ['🌍','세계여행부터']],
+  ['초능력 하나만?', ['🧠','마음 읽기'], ['🌀','순간이동']],
+  ['연애 중 더 서운한 건?', ['📵','연락 안 될 때'], ['🙄','내 말 대충 들을 때']],
+];
+
+const TYPES = [
+  {min:90, e:'🍯', t:'꿀단지 소울메이트', d:'말 안 해도 아는 사이! 거의 한 사람의 두 뇌 같아요. 서로의 다음 대답까지 맞힐 수 있는 경지.',
+   m:'오늘의 미션: 서로의 다음 메뉴를 말하지 않고 동시에 손가락으로 가리키기 🍽️'},
+  {min:70, e:'💞', t:'찰떡 케미 커플', d:'대부분 통하고, 다른 부분은 서로에게 새로운 자극이 되는 이상적인 조합이에요.',
+   m:'오늘의 미션: 답이 달랐던 질문 하나를 골라 30초씩 내 편 만들기 변론 🎤'},
+  {min:50, e:'🎲', t:'밀당 보드게임 커플', d:'반은 같고 반은 달라서 같이 있으면 심심할 틈이 없어요. 협동 게임에서 최강 팀워크!',
+   m:'오늘의 미션: 허니박스에서 협동 보드게임 한 판으로 팀워크 레벨 업 🧩'},
+  {min:30, e:'🧲', t:'반대가 끌리는 자석 커플', d:'서로 달라서 더 끌리는 사이. 상대의 세계를 하나씩 알아가는 재미가 커요.',
+   m:'오늘의 미션: 상대가 고른 답을 오늘 하루 직접 체험해 보기 🔄'},
+  {min:0, e:'🌶️', t:'매운맛 탐험 커플', d:'아직 서로 알아갈 게 무궁무진! 오늘이 바로 서로를 공부하는 날이에요.',
+   m:'오늘의 미션: 다시 하기를 눌러 서로의 답을 예상하며 재도전 💪'},
+];
+
+const NAME_A = ['달콤한','말랑한','반짝이는','꿀떨어지는','설레는','뽀짝한','폭신한','두근두근','찰떡같은','노릇노릇'];
+const NAME_B = ['허니','곰돌이','붕어빵','마카롱','호떡','꿀벌','솜사탕','팝콘','쿠키','츄러스'];
+
+/* ===== 상태 ===== */
+const $ = id => document.getElementById(id);
+let store = '';
+let game = null; // {name, qs:[], p1:[], p2:[], turn:1, idx:0}
+
+function qs(name){ return new URLSearchParams(location.search).get(name); }
+function apiUrl(){ return qs('api') || RANK_API; }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('on'),2200); }
+function cleanName(s){ return String(s||'').replace(/[<>]/g,'').trim().slice(0,12); }
+
+function show(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id===id));
+  const f = document.querySelector('#'+id+' [autofocus], #'+id+' .btn:last-of-type, #'+id+' .choice');
+  setTimeout(()=>{ const el = document.querySelector('#'+id+' input') || f; if(el) el.focus(); }, 60);
+  if(id==='s-start') loadMini();
+}
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go));
+
+/* ===== 지점 설정 ===== */
+function setStore(s){
+  store = cleanName(s);
+  if(store) localStorage.setItem('bt_store', store);
+  $('storeBadge').textContent = store ? '📍 '+store : '📍 지점 미설정';
+}
+function openModal(){ $('storeInput').value = store; $('modal').classList.add('on'); setTimeout(()=>$('storeInput').focus(),50); }
+$('gearBtn').onclick = openModal;
+$('modalCancel').onclick = () => $('modal').classList.remove('on');
+$('modalSave').onclick = () => {
+  const v = cleanName($('storeInput').value);
+  if(!v){ toast('지점 이름을 입력해 주세요'); return; }
+  setStore(v); $('modal').classList.remove('on'); toast('📍 '+v+'(으)로 설정했어요'); loadMini();
+};
+$('storeInput').addEventListener('keydown', e => { if(e.key==='Enter') $('modalSave').click(); });
+
+/* ===== 게임 흐름 ===== */
+function randomName(){ return NAME_A[Math.random()*NAME_A.length|0] + NAME_B[Math.random()*NAME_B.length|0]; }
+$('startBtn').onclick = () => {
+  if(!store){ openModal(); toast('먼저 이 TV의 지점을 설정해 주세요'); return; }
+  $('coupleName').value = randomName(); show('s-name');
+};
+$('diceBtn').onclick = () => { $('coupleName').value = randomName(); };
+$('coupleName').addEventListener('keydown', e => { if(e.key==='Enter') $('nameOk').click(); });
+$('nameOk').onclick = () => {
+  const name = cleanName($('coupleName').value) || randomName();
+  const pool = BANK.map((_,i)=>i).sort(()=>Math.random()-.5).slice(0, QUESTIONS_PER_GAME);
+  game = {name, qs:pool, p1:[], p2:[], turn:1, idx:0};
+  swapScreen(1);
+};
+function swapScreen(turn){
+  game.turn = turn; game.idx = 0;
+  if(turn===1){
+    $('swapEmoji').textContent='🙋'; $('swapTitle').innerHTML='<span class="honey">PLAYER 1</span> 먼저!';
+    $('swapSub').innerHTML='리모컨(마우스)을 든 사람이 먼저 답해요.<br><b>PLAYER 2는 뒤돌거나 눈을 감아 주세요 🙈</b>';
+  } else {
+    $('swapEmoji').textContent='🔄'; $('swapTitle').innerHTML='이제 <span class="pinkc">PLAYER 2</span> 차례!';
+    $('swapSub').innerHTML='리모컨(마우스)을 넘겨 주세요.<br><b>PLAYER 1은 화면을 보지 마세요 🙈</b> (훔쳐보기 금지!)';
+  }
+  show('s-swap');
+}
+$('swapOk').onclick = () => renderQ();
+
+function renderQ(){
+  const q = BANK[game.qs[game.idx]];
+  $('whoTag').className = 'who p'+game.turn;
+  $('whoTag').textContent = game.turn===1 ? '🙋 PLAYER 1' : '🙋 PLAYER 2';
+  $('qCount').textContent = (game.idx+1)+' / '+game.qs.length;
+  $('qBar').style.width = ((game.idx)/game.qs.length*100)+'%';
+  $('qText').textContent = q[0];
+  [['chA',q[1]],['chB',q[2]]].forEach(([id,o]) => {
+    const b=$(id); b.classList.remove('picked');
+    b.querySelector('.e').textContent=o[0]; b.querySelector('.t').textContent=o[1];
+  });
+  if(!$('s-q').classList.contains('on')) show('s-q');
+  locked = false;
+}
+let locked = false;
+function pick(v){
+  if(locked || !game) return; locked = true;
+  $(v===0?'chA':'chB').classList.add('picked');
+  (game.turn===1?game.p1:game.p2).push(v);
+  setTimeout(()=>{
+    game.idx++;
+    if(game.idx < game.qs.length) renderQ();
+    else if(game.turn===1) swapScreen(2);
+    else reveal();
+  }, 320);
+}
+$('chA').onclick = () => pick(0);
+$('chB').onclick = () => pick(1);
+
+function reveal(){
+  show('s-reveal');
+  $('toResult').style.visibility='hidden';
+  const list = $('revealList'); list.innerHTML='';
+  game.qs.forEach((qi,i) => {
+    const q=BANK[qi], a=game.p1[i], b=game.p2[i], ok=a===b;
+    const d=document.createElement('div'); d.className='rv'+(ok?' ok':'');
+    d.innerHTML = '<span class="mk">'+(ok?'💚':'💔')+'</span><span class="q">'+esc(q[0])+'</span>'+
+      '<span class="a">P1 <b>'+esc(q[a+1][0]+' '+q[a+1][1])+'</b><br>P2 <em>'+esc(q[b+1][0]+' '+q[b+1][1])+'</em></span>';
+    list.appendChild(d);
+    setTimeout(()=>d.classList.add('show'), 300 + i*450);
+  });
+  setTimeout(()=>{ $('toResult').style.visibility='visible'; $('toResult').focus(); }, 300 + game.qs.length*450);
+}
+$('toResult').onclick = result;
+
+function result(){
+  const n = game.qs.length;
+  const same=[], diff=[];
+  game.qs.forEach((qi,i) => { const q=BANK[qi]; if(game.p1[i]===game.p2[i]) same.push(q[game.p1[i]+1]); else diff.push(q[0]); });
+  const pct = Math.round(same.length/n*100);
+  const T = TYPES.find(t => pct>=t.min);
+  game.pct = pct; game.type = T.t;
+  show('s-result');
+  $('tEmoji').textContent=T.e; $('tTitle').textContent=game.name+' · '+T.t; $('tDesc').textContent=T.d;
+  $('tSame').innerHTML = same.slice(0,4).map(o=>'<span class="tag">'+esc(o[0]+' '+o[1])+'</span>').join('') || '<span class="tag no">공통점 찾는 중… 😅</span>';
+  $('tDiff').innerHTML = diff.slice(0,3).map(q=>'<span class="tag no">⚡ '+esc(q)+'</span>').join('');
+  $('tMission').textContent = T.m;
+  $('storeLine').innerHTML = '📍 <span class="honey">'+esc(store)+'</span> 이름으로 대항전에 기록 중…';
+  let cur=0; const ring=$('ring');
+  const tick=()=>{ cur=Math.min(pct,cur+2); $('pct').textContent=cur; ring.style.setProperty('--p',cur); if(cur<pct) requestAnimationFrame(tick); else if(pct>=70) confetti(); };
+  tick();
+  submitRecord({store, couple:game.name, sync:pct, type:T.t});
+}
+$('againBtn').onclick = () => { $('coupleName').value = game ? game.name : randomName(); show('s-name'); };
+$('seeRank').onclick = () => openRank(true);
+$('rankBtn').onclick = () => openRank(false);
+
+function confetti(){
+  const set=['🍯','💛','💖','✨','🐝'];
+  for(let i=0;i<36;i++){
+    const c=document.createElement('div'); c.className='confetti'; c.textContent=set[i%set.length];
+    c.style.left=Math.random()*100+'vw'; c.style.animationDuration=(2.5+Math.random()*2)+'s'; c.style.animationDelay=Math.random()*.8+'s';
+    document.body.appendChild(c); setTimeout(()=>c.remove(),5500);
+  }
+}
+
+/* ===== 기록 / 랭킹 ===== */
+function localRecords(){ try{ return JSON.parse(localStorage.getItem('bt_records')||'[]'); }catch(e){ return []; } }
+function saveLocal(r){ const a=localRecords(); a.push(r); localStorage.setItem('bt_records', JSON.stringify(a.slice(-500))); }
+
+let lastMine = null;
+async function submitRecord(r){
+  r.time = Date.now(); r.id = Math.random().toString(36).slice(2,10);
+  lastMine = r.id;
+  saveLocal(r);
+  const api = apiUrl();
+  if(!api){ $('storeLine').innerHTML='📍 <span class="honey">'+esc(store)+'</span> 기록 완료! 🏆 대항전에서 순위를 확인하세요'; return; }
+  try{
+    const u = api+'?action=submit&store='+encodeURIComponent(r.store)+'&couple='+encodeURIComponent(r.couple)+'&sync='+r.sync+'&type='+encodeURIComponent(r.type)+'&id='+r.id;
+    const res = await fetch(u); const j = await res.json();
+    if(!j.ok) throw new Error(j.error||'fail');
+    $('storeLine').innerHTML='📍 <span class="honey">'+esc(store)+'</span> 전국 대항전 기록 완료! 🏆';
+  }catch(e){
+    $('storeLine').innerHTML='📍 <span class="honey">'+esc(store)+'</span> 이 TV에 기록했어요 (전국 서버 연결 실패)';
+  }
+}
+
+async function fetchRecords(){
+  const api = apiUrl();
+  if(api){
+    try{
+      const res = await fetch(api+'?action=list&days=31'); const j = await res.json();
+      if(j.ok) return {recs: j.records.map(x=>({time:+x[0], store:x[1], couple:x[2], sync:+x[3], type:x[4], id:x[5]})), online:true};
+    }catch(e){}
+  }
+  return {recs: localRecords(), online:false};
+}
+function monthStart(){ const d=new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); }
+function aggregate(recs){
+  const from = monthStart();
+  const m = recs.filter(r => r.time >= from && r.store);
+  const by = {};
+  m.forEach(r => { (by[r.store] ||= {store:r.store, n:0, sum:0}); by[r.store].n++; by[r.store].sum += r.sync; });
+  const stores = Object.values(by).map(s => ({...s, avg:s.sum/s.n, score:(s.sum + PRIOR_N*PRIOR_MEAN)/(s.n + PRIOR_N)}))
+    .sort((a,b) => b.score-a.score || b.n-a.n);
+  const couples = m.slice().sort((a,b) => b.sync-a.sync || a.time-b.time).slice(0,8);
+  return {stores, couples};
+}
+async function loadMini(){
+  const {recs} = await fetchRecords();
+  const {stores} = aggregate(recs);
+  const medals=['🥇','🥈','🥉'];
+  $('miniRank').innerHTML = stores.slice(0,3).map((s,i) =>
+    '<div class="m"><div class="p">'+medals[i]+' '+esc(s.store)+'</div><div class="s">'+s.score.toFixed(1)+'점</div></div>').join('');
+}
+async function openRank(fromResult){
+  show('s-rank');
+  const d=new Date();
+  $('rankPeriod').textContent = d.getFullYear()+'년 '+(d.getMonth()+1)+'월 시즌 · 매월 1일 새 시즌 시작';
+  $('storeRank').innerHTML = '<div class="empty">불러오는 중…</div>'; $('coupleRank').innerHTML='';
+  const {recs, online} = await fetchRecords();
+  const {stores, couples} = aggregate(recs);
+  const medal = i => ['🥇','🥈','🥉'][i] || (i+1);
+  $('storeRank').innerHTML = stores.length ? stores.slice(0,8).map((s,i) =>
+    '<div class="sr'+(s.store===store?' mine':'')+'"><span class="rk">'+medal(i)+'</span><span class="nm">'+esc(s.store)+'</span>'+
+    '<span class="bar"><i data-w="'+s.score.toFixed(1)+'"></i></span>'+
+    '<span class="sc">'+s.score.toFixed(1)+'<small>'+s.n+'커플 · 평균 '+Math.round(s.avg)+'%</small></span></div>').join('')
+    : '<div class="empty">아직 기록이 없어요. 첫 번째 커플이 되어 보세요! 🐝</div>';
+  $('coupleRank').innerHTML = couples.length ? couples.map((c,i) =>
+    '<div class="cr'+(fromResult && c.id===lastMine?' me':'')+'"><span class="rk">'+medal(i)+'</span><span class="nm">'+esc(c.couple)+'<small>'+esc(c.store)+'</small></span><b class="honey">'+c.sync+'%</b></div>').join('')
+    : '<div class="empty">아직 기록이 없어요</div>';
+  requestAnimationFrame(()=>document.querySelectorAll('#storeRank .bar i').forEach(i => i.style.width = i.dataset.w+'%'));
+  $('rankNote').textContent = online
+    ? '대항전 점수는 커플 수가 적은 지점의 점수가 튀지 않도록 평균 싱크로율에 기본값(50%, 5커플)을 섞어 계산해요. 많이 참여할수록 실제 실력이 반영됩니다.'
+    : '⚠ 전국 서버에 연결되지 않아 이 TV의 기록만 보여요.';
+}
+
+/* ===== 리모컨 / 키보드 ===== */
+document.addEventListener('keydown', e => {
+  if(e.target.tagName==='INPUT') return;
+  if($('s-q').classList.contains('on')){
+    if(e.key==='ArrowLeft'||e.key==='1'){ e.preventDefault(); pick(0); }
+    if(e.key==='ArrowRight'||e.key==='2'){ e.preventDefault(); pick(1); }
+  }
+  if(e.key==='Escape') $('modal').classList.remove('on');
+});
+
+/* ===== 시작 ===== */
+setStore(qs('store') || localStorage.getItem('bt_store') || '');
+loadMini();
+</script>
+</body>
+</html>
