@@ -450,15 +450,23 @@ async function submitRecord(r){
   lastMine = r.id;
   saveLocal(r);
   const api = apiUrl();
-  if(!api){ $('storeLine').innerHTML='📍 <span class="honey">'+esc(store)+'</span> 기록 완료! 🏆 대항전에서 순위를 확인하세요'; return; }
-  try{
-    const u = api+'?action=submit&store='+encodeURIComponent(r.store)+'&couple='+encodeURIComponent(r.couple)+'&sync='+r.sync+'&type='+encodeURIComponent(r.type)+'&id='+r.id;
-    const res = await fetch(u); const j = await res.json();
-    if(!j.ok) throw new Error(j.error||'fail');
-    $('storeLine').innerHTML='📍 <span class="honey">'+esc(store)+'</span> 전국 대항전 기록 완료! 🏆';
-  }catch(e){
-    $('storeLine').innerHTML='📍 <span class="honey">'+esc(store)+'</span> 이 TV에 기록했어요 (전국 서버 연결 실패)';
+  let head;
+  if(!api){ head = '이 TV에 기록 완료!'; }
+  else {
+    try{
+      const u = api+'?action=submit&store='+encodeURIComponent(r.store)+'&couple='+encodeURIComponent(r.couple)+'&sync='+r.sync+'&type='+encodeURIComponent(r.type)+'&id='+r.id;
+      const res = await fetch(u); const j = await res.json();
+      if(!j.ok) throw new Error(j.error||'fail');
+      head = '전국 대항전 기록 완료!';
+    }catch(e){ head = '이 TV에 기록했어요 (전국 서버 연결 실패)'; }
   }
+  const {recs} = await fetchRecords();
+  const {stores} = aggregate(recs);
+  const rank = stores.findIndex(s => s.store===store) + 1;
+  const d = new Date(), next = new Date(d.getFullYear(), d.getMonth()+1, 1);
+  $('storeLine').innerHTML = '📍 <span class="honey">'+esc(store)+'</span> '+head+
+    (rank ? '<br>🏆 이번 달 우리 지점 <span class="honey">'+rank+'위</span> / '+stores.length+'개 지점' : '')+
+    '<br><span class="sub" style="font-size:.85em">다음 시즌은 '+(next.getMonth()+1)+'월 1일 시작 · 다시 와서 우리 지점 순위를 올려 주세요!</span>';
 }
 
 async function fetchRecords(){
@@ -483,11 +491,12 @@ function aggregate(recs){
   return {stores, couples};
 }
 async function loadMini(){
-  const {recs} = await fetchRecords();
+  const {recs, online} = await fetchRecords();
   const {stores} = aggregate(recs);
   const medals=['🥇','🥈','🥉'];
   $('miniRank').innerHTML = stores.slice(0,3).map((s,i) =>
-    '<div class="m"><div class="p">'+medals[i]+' '+esc(s.store)+'</div><div class="s">'+s.score.toFixed(1)+'점</div></div>').join('');
+    '<div class="m"><div class="p">'+medals[i]+' '+esc(s.store)+'</div><div class="s">'+s.score.toFixed(1)+'점</div></div>').join('') +
+    (stores.length && !online ? '<div class="m"><div class="p">📺 표시 범위</div><div class="p">이 TV 기록 · 전국 서버 연결 시 전국 순위로 전환</div></div>' : '');
 }
 async function openRank(fromResult){
   show('s-rank');
@@ -508,18 +517,39 @@ async function openRank(fromResult){
   requestAnimationFrame(()=>document.querySelectorAll('#storeRank .bar i').forEach(i => i.style.width = i.dataset.w+'%'));
   $('rankNote').textContent = online
     ? '대항전 점수는 커플 수가 적은 지점의 점수가 튀지 않도록 평균 싱크로율에 기본값(50%, 5커플)을 섞어 계산해요. 많이 참여할수록 실제 실력이 반영됩니다.'
-    : '⚠ 전국 서버에 연결되지 않아 이 TV의 기록만 보여요.';
+    : '📺 지금은 이 TV의 기록만 보여요. 전국 랭킹 서버가 연결되면 모든 지점의 순위로 자동 전환됩니다.';
 }
 
 /* ===== 리모컨 / 키보드 ===== */
+// 방향키로 버튼 사이를 옮기고 확인(Enter) 키로 누릅니다. 질문 화면에서는 ←/→가 바로 선택입니다.
 document.addEventListener('keydown', e => {
+  if(e.key==='Escape'){ $('modal').classList.remove('on'); return; }
   if(e.target.tagName==='INPUT') return;
   if($('s-q').classList.contains('on')){
     if(e.key==='ArrowLeft'||e.key==='1'){ e.preventDefault(); pick(0); }
     if(e.key==='ArrowRight'||e.key==='2'){ e.preventDefault(); pick(1); }
+    return;
   }
-  if(e.key==='Escape') $('modal').classList.remove('on');
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
+    const scope = $('modal').classList.contains('on') ? $('modal') : document.querySelector('.screen.on');
+    const btns = [...scope.querySelectorAll('button')].filter(b => b.offsetParent && getComputedStyle(b).visibility!=='hidden');
+    if(!btns.length) return;
+    e.preventDefault();
+    const i = btns.indexOf(document.activeElement);
+    const step = (e.key==='ArrowLeft'||e.key==='ArrowUp') ? -1 : 1;
+    btns[(i<0 ? 0 : (i+step+btns.length)%btns.length)].focus();
+  }
 });
+
+/* ===== 자동 복귀: 아무 입력이 없으면 첫 화면으로 ===== */
+const IDLE_MS = { 's-result':60000, 's-rank':45000, default:180000 };
+let lastInput = Date.now();
+['keydown','click','mousemove','touchstart'].forEach(ev => document.addEventListener(ev, () => lastInput = Date.now(), {passive:true}));
+setInterval(() => {
+  const cur = document.querySelector('.screen.on').id;
+  if(cur==='s-start' || $('modal').classList.contains('on')) return;
+  if(Date.now() - lastInput > (IDLE_MS[cur] || IDLE_MS.default)){ game = null; show('s-start'); }
+}, 5000);
 
 /* ===== 시작 ===== */
 setStore(qs('store') || localStorage.getItem('bt_store') || '');
