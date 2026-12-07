@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>점심 메뉴 룰렛</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #111318; color: #eef0f4; font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 16px 16px 40px; }
+  h1 { font-size: 22px; margin: 4px 0 2px; text-align: center; }
+  .sub { color: #9aa1b1; font-size: 13px; text-align: center; margin: 0 0 14px; }
+  .wheel-box { position: relative; width: 100%; max-width: 360px; margin: 0 auto; aspect-ratio: 1; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .pin { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); width: 0; height: 0;
+    border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 26px solid #ff4d6d;
+    filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); z-index: 2; }
+  .result { min-height: 64px; text-align: center; margin: 14px 0 10px; }
+  .result .label { color: #9aa1b1; font-size: 13px; }
+  .result .menu { font-size: 30px; font-weight: 800; color: #ffd166; }
+  button { font: inherit; border: 0; border-radius: 12px; cursor: pointer; }
+  .spin { display: block; width: 100%; padding: 16px; font-size: 18px; font-weight: 700; background: #ff4d6d; color: #fff; }
+  .spin:disabled { opacity: .5; }
+  .card { background: #1b1e26; border: 1px solid #2a2e39; border-radius: 14px; padding: 14px; margin-top: 18px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; }
+  .add { display: flex; gap: 8px; }
+  .add input { flex: 1; min-width: 0; padding: 12px; border-radius: 10px; border: 1px solid #2a2e39; background: #111318; color: #eef0f4; font-size: 16px; }
+  .add button { padding: 0 16px; background: #3a7bfd; color: #fff; font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: #262a35; border-radius: 999px; padding: 6px 6px 6px 12px; font-size: 14px; }
+  .chip button { width: 24px; height: 24px; border-radius: 50%; background: #3a3f4d; color: #cfd3dc; font-size: 14px; line-height: 24px; padding: 0; }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  .row button { flex: 1; padding: 10px; background: #262a35; color: #cfd3dc; font-size: 13px; }
+  .hist { font-size: 14px; color: #cfd3dc; margin: 0; padding-left: 18px; }
+  .hist li { margin: 4px 0; }
+  .hist small { color: #7d8496; }
+  .muted { color: #7d8496; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🍱 점심 메뉴 룰렛</h1>
+  <p class="sub">고민은 그만! 룰렛이 정해 드립니다.</p>
+
+  <div class="wheel-box">
+    <div class="pin"></div>
+    <canvas id="wheel" width="720" height="720"></canvas>
+  </div>
+
+  <div class="result" id="result"><div class="label">오늘의 점심은?</div><div class="menu">?</div></div>
+  <button class="spin" id="spinBtn">🎯 돌리기</button>
+
+  <div class="card">
+    <h2>메뉴 편집</h2>
+    <div class="add">
+      <input id="menuInput" placeholder="메뉴 추가 (예: 쌀국수)" maxlength="12">
+      <button id="addBtn">추가</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="row">
+      <button id="resetBtn">기본 메뉴로 되돌리기</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>최근 결과</h2>
+    <ol class="hist" id="hist"></ol>
+  </div>
+</div>
+
+<script>
+const DEFAULT = ["김치찌개", "된장찌개", "제육볶음", "돈까스", "짜장면", "짬뽕", "국밥", "비빔밥", "김밥·라면", "초밥", "햄버거", "쌀국수"];
+const COLORS = ["#ff6b6b", "#ffa94d", "#ffd43b", "#69db7c", "#38d9a9", "#4dabf7", "#748ffc", "#b197fc", "#f783ac", "#63e6be", "#ffc078", "#74c0fc"];
+
+function load(key, fallback) {
+  try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch (e) { return fallback; }
+}
+function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+
+let menus = load("lunch-menus", DEFAULT.slice());
+let history = load("lunch-history", []);
+let angle = 0, spinning = false;
+
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+const C = canvas.width / 2, R = C - 10;
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const n = menus.length;
+  if (n === 0) {
+    ctx.fillStyle = "#262a35"; ctx.beginPath(); ctx.arc(C, C, R, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#9aa1b1"; ctx.font = "bold 40px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("메뉴를 추가하세요", C, C + 14); return;
+  }
+  const seg = Math.PI * 2 / n;
+  for (let i = 0; i < n; i++) {
+    const start = angle + i * seg - Math.PI / 2;
+    ctx.beginPath(); ctx.moveTo(C, C); ctx.arc(C, C, R, start, start + seg); ctx.closePath();
+    ctx.fillStyle = COLORS[i % COLORS.length]; ctx.fill();
+    ctx.strokeStyle = "#111318"; ctx.lineWidth = 4; ctx.stroke();
+    ctx.save(); ctx.translate(C, C); ctx.rotate(start + seg / 2);
+    ctx.fillStyle = "#1a1a1a"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    const size = n > 14 ? 28 : n > 10 ? 34 : 40;
+    ctx.font = `bold ${size}px -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
+    ctx.fillText(menus[i], R - 24, 0);
+    ctx.restore();
+  }
+  ctx.beginPath(); ctx.arc(C, C, 46, 0, Math.PI * 2); ctx.fillStyle = "#111318"; ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.font = "bold 34px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("🍚", C, C + 2);
+}
+
+function renderChips() {
+  const box = document.getElementById("chips");
+  box.innerHTML = "";
+  menus.forEach((m, i) => {
+    const el = document.createElement("span"); el.className = "chip";
+    el.textContent = m;
+    const x = document.createElement("button"); x.textContent = "✕"; x.setAttribute("aria-label", m + " 삭제");
+    x.onclick = () => { if (spinning) return; menus.splice(i, 1); save("lunch-menus", menus); renderChips(); draw(); };
+    el.appendChild(x); box.appendChild(el);
+  });
+  document.getElementById("spinBtn").disabled = menus.length < 2;
+}
+
+function renderHist() {
+  const ol = document.getElementById("hist");
+  ol.innerHTML = history.length ? "" : '<span class="muted">아직 기록이 없습니다.</span>';
+  history.slice(0, 7).forEach(h => {
+    const li = document.createElement("li");
+    li.innerHTML = `<b></b> <small></small>`;
+    li.querySelector("b").textContent = h.menu;
+    li.querySelector("small").textContent = h.date;
+    ol.appendChild(li);
+  });
+}
+
+function spin() {
+  if (spinning || menus.length < 2) return;
+  spinning = true; document.getElementById("spinBtn").disabled = true;
+  document.getElementById("result").innerHTML = '<div class="label">돌아가는 중…</div><div class="menu">🌀</div>';
+  const n = menus.length, seg = Math.PI * 2 / n;
+  const target = Math.floor(Math.random() * n);
+  // 바늘(위쪽)이 target 칸 가운데에 오도록 최종 각도 계산
+  const jitter = (Math.random() - 0.5) * seg * 0.7;
+  let finalAngle = -(target * seg + seg / 2) + jitter;
+  const base = angle - (angle % (Math.PI * 2));
+  finalAngle = base + Math.PI * 2 * (5 + Math.floor(Math.random() * 3)) + ((finalAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  const startAngle = angle, dur = 4200, t0 = performance.now();
+  function frame(t) {
+    const p = Math.min(1, (t - t0) / dur);
+    const ease = 1 - Math.pow(1 - p, 4);
+    angle = startAngle + (finalAngle - startAngle) * ease;
+    draw();
+    if (p < 1) requestAnimationFrame(frame);
+    else done(menus[target]);
+  }
+  requestAnimationFrame(frame);
+}
+
+function done(menu) {
+  spinning = false; document.getElementById("spinBtn").disabled = false;
+  document.getElementById("result").innerHTML = '<div class="label">오늘의 점심은</div><div class="menu"></div>';
+  document.querySelector("#result .menu").textContent = menu + " 🎉";
+  if (navigator.vibrate) navigator.vibrate(80);
+  const d = new Date();
+  history.unshift({ menu, date: `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` });
+  history = history.slice(0, 20); save("lunch-history", history); renderHist();
+}
+
+function addMenu() {
+  const inp = document.getElementById("menuInput");
+  const v = inp.value.trim();
+  if (!v || spinning) return;
+  if (menus.includes(v)) { inp.value = ""; return; }
+  if (menus.length >= 20) { alert("메뉴는 최대 20개까지 넣을 수 있어요."); return; }
+  menus.push(v); save("lunch-menus", menus); inp.value = ""; renderChips(); draw();
+}
+
+document.getElementById("spinBtn").onclick = spin;
+document.getElementById("addBtn").onclick = addMenu;
+document.getElementById("menuInput").addEventListener("keydown", e => { if (e.key === "Enter") addMenu(); });
+document.getElementById("resetBtn").onclick = () => {
+  if (spinning) return;
+  if (confirm("기본 메뉴로 되돌릴까요?")) { menus = DEFAULT.slice(); save("lunch-menus", menus); renderChips(); draw(); }
+};
+
+draw(); renderChips(); renderHist();
+</script>
+</body>
+</html>
