@@ -19,8 +19,9 @@
    ```
    ✅ <앱 이름> 완성
    - 무엇을 만들었는지 1~2줄
-   🔗 https://<계정>.github.io/my-apps/<폴더>/
+   🔗 https://<계정>.github.io/my-apps/apps/<폴더>/
    ```
+   주소에는 반드시 `apps/`가 들어간다. 보고하기 전에 `curl -s -o /dev/null -w "%{http_code}" <주소>`로 200이 나오는지 확인한다.
 
 ## 배포 (GitHub Pages)
 
