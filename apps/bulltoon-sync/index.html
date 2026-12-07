@@ -728,13 +728,19 @@ setInterval(() => {
 (function(){
   const ua = navigator.userAgent;
   const isAndroid = /Android/i.test(ua), isIOS = /iPhone|iPad|iPod/i.test(ua);
+  // PC 메신저(Electron 등)는 UA가 크롬과 똑같아서, 브라우저 브랜드 목록에 정식 브라우저 이름이 있는지로 구분합니다.
+  const brands = (navigator.userAgentData && navigator.userAgentData.brands || []).map(b => b.brand);
+  const desktopShell = !isAndroid && !isIOS && brands.length > 0 &&
+    brands.some(b => /Chromium/i.test(b)) && !brands.some(b => /Google Chrome|Microsoft Edge|Opera|Whale|Brave|Vivaldi|Samsung|Headless/i.test(b));
   const inApp = /SensTalk|Sens ?Talk|센스톡|isens|KAKAOTALK|NAVER|Line\/|Electron\/|; wv\)/i.test(ua)
-             || (isIOS && !/Safari\//.test(ua));
+             || (isIOS && !/Safari\//.test(ua)) || desktopShell;
   const showUA = qs('ua') === '1';
-  if(!(inApp || showUA) || qs('inapp') === 'no') return;
+  if(!showUA && (localStorage.getItem('bt_inapp_ok') === '1' || qs('inapp') === 'no')) return;
+  if(!(inApp || showUA)) return;
   const url = location.href.replace(/([?&])ua=1&?/, '$1').replace(/[?&]$/, '');
   $('inapp').style.display = 'block';
-  if(showUA){ $('uaLine').style.display = 'block'; $('uaLine').textContent = 'UA: ' + ua; }
+  if(showUA){ $('uaLine').style.display = 'block';
+    $('uaLine').textContent = '감지: ' + (inApp ? '메신저 안' : '일반 브라우저') + ' · 브랜드: ' + (brands.join(', ') || '없음') + ' · UA: ' + ua; }
   $('openChrome').onclick = () => {
     if(isAndroid){
       location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
@@ -751,7 +757,7 @@ setInterval(() => {
     catch(e){ const t=document.createElement('textarea'); t.value=url; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
     toast('주소를 복사했어요. 크롬 주소창에 붙여넣어 주세요');
   };
-  $('closeInapp').onclick = () => $('inapp').style.display = 'none';
+  $('closeInapp').onclick = () => { $('inapp').style.display = 'none'; if(!showUA) localStorage.setItem('bt_inapp_ok', '1'); };
 })();
 
 /* ===== 시작 ===== */
