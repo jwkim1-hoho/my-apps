@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#111318">
+<title>계산기</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body { background: #111318; color: #eef0f4; font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    display: flex; justify-content: center; user-select: none; }
+  .calc { width: 100%; max-width: 420px; height: 100%; display: flex; flex-direction: column; padding: 12px 14px 18px; }
+  header { display: flex; justify-content: space-between; align-items: center; }
+  header a { color: #9aa1b1; text-decoration: none; font-size: 14px; }
+  header button { background: none; border: 0; color: #9aa1b1; font-size: 14px; padding: 6px; }
+  .display { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end;
+    padding: 10px 6px 18px; min-height: 140px; overflow: hidden; }
+  .expr { color: #9aa1b1; font-size: 22px; min-height: 28px; word-break: break-all; text-align: right; }
+  .result { font-size: 56px; font-weight: 300; line-height: 1.1; word-break: break-all; text-align: right; }
+  .result.small { font-size: 38px; }
+  .result.err { color: #ff7a7a; font-size: 30px; }
+  .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .keys button { border: 0; border-radius: 50%; aspect-ratio: 1; font-size: 28px; color: #eef0f4; background: #2a2e39;
+    font-family: inherit; cursor: pointer; transition: filter .1s; }
+  .keys button:active { filter: brightness(1.5); }
+  .keys .fn { background: #4a4f5c; font-size: 24px; }
+  .keys .op { background: #ff9f0a; font-size: 32px; }
+  .keys .op.on { background: #eef0f4; color: #ff9f0a; }
+  .keys .zero { grid-column: span 2; aspect-ratio: auto; border-radius: 999px; text-align: left; padding-left: 30px; }
+  .history { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: flex-end; justify-content: center; }
+  .history.show { display: flex; }
+  .sheet { background: #1b1e26; width: 100%; max-width: 420px; max-height: 70%; border-radius: 18px 18px 0 0; padding: 16px; display: flex; flex-direction: column; }
+  .sheet h2 { font-size: 17px; margin: 0 0 10px; display: flex; justify-content: space-between; }
+  .sheet h2 button { background: none; border: 0; color: #ff7a7a; font-size: 14px; }
+  .list { overflow-y: auto; }
+  .item { padding: 10px 4px; border-bottom: 1px solid #2a2e39; text-align: right; cursor: pointer; }
+  .item small { display: block; color: #9aa1b1; font-size: 14px; }
+  .item b { font-size: 20px; font-weight: 500; }
+  .empty { color: #9aa1b1; text-align: center; padding: 24px 0; }
+  .close { margin-top: 12px; padding: 12px; border: 0; border-radius: 12px; background: #2a2e39; color: #eef0f4; font-size: 16px; }
+</style>
+</head>
+<body>
+<div class="calc">
+  <header>
+    <a href="../../">← 내 앱</a>
+    <button id="histBtn">🕘 기록</button>
+  </header>
+  <div class="display">
+    <div class="expr" id="expr"></div>
+    <div class="result" id="result">0</div>
+  </div>
+  <div class="keys">
+    <button class="fn" data-k="C" id="clearBtn">AC</button>
+    <button class="fn" data-k="back">⌫</button>
+    <button class="fn" data-k="%">%</button>
+    <button class="op" data-k="/">÷</button>
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+    <button class="op" data-k="*">×</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+    <button class="op" data-k="-">−</button>
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+    <button class="op" data-k="+">+</button>
+    <button class="zero" data-k="0">0</button>
+    <button data-k=".">.</button>
+    <button class="op" data-k="=">=</button>
+  </div>
+</div>
+
+<div class="history" id="history">
+  <div class="sheet">
+    <h2>계산 기록 <button id="clearHist">전체 삭제</button></h2>
+    <div class="list" id="histList"></div>
+    <button class="close" id="closeHist">닫기</button>
+  </div>
+</div>
+
+<script>
+const SYM = { '/': '÷', '*': '×', '-': '−', '+': '+' };
+const OPS = ['+', '-', '*', '/'];
+const KEY = 'calc-history-v1';
+let tokens = [];      // 예: ['12', '+', '3.5']
+let justDone = false; // 방금 = 을 눌렀는지
+let history = JSON.parse(localStorage.getItem(KEY) || '[]');
+
+const $ = id => document.getElementById(id);
+
+function fmt(numStr) {
+  if (numStr === '' || numStr === '-') return numStr;
+  const neg = numStr.startsWith('-');
+  const s = neg ? numStr.slice(1) : numStr;
+  const [i, d] = s.split('.');
+  const iFmt = Number(i || '0').toLocaleString('en-US');
+  return (neg ? '-' : '') + iFmt + (d !== undefined ? '.' + d : '');
+}
+function tidy(n) {
+  if (!isFinite(n)) return null;
+  const r = parseFloat(n.toPrecision(12));
+  if (Math.abs(r) >= 1e15 || (r !== 0 && Math.abs(r) < 1e-9)) return r.toExponential(6).replace(/\.?0+e/, 'e');
+  return String(r);
+}
+
+function evaluate(list) {
+  const t = list.slice();
+  if (OPS.includes(t[t.length - 1])) t.pop();
+  if (!t.length) return '0';
+  // 1단계: × ÷
+  const st = [parseFloat(t[0])];
+  for (let i = 1; i < t.length; i += 2) {
+    const op = t[i], v = parseFloat(t[i + 1]);
+    if (op === '*') st[st.length - 1] *= v;
+    else if (op === '/') {
+      if (v === 0) return null;
+      st[st.length - 1] /= v;
+    } else st.push(op === '-' ? -v : v);
+  }
+  // 2단계: + −
+  return tidy(st.reduce((a, b) => a + b, 0));
+}
+
+function last() { return tokens[tokens.length - 1]; }
+function isNum(t) { return t !== undefined && !OPS.includes(t); }
+
+function press(k) {
+  if (k >= '0' && k <= '9' || k === '.') {
+    if (justDone) { tokens = []; justDone = false; }
+    if (isNum(last())) {
+      let cur = last();
+      if (k === '.' && cur.includes('.')) return;
+      if (cur.replace(/[-.]/g, '').length >= 15) return;
+      if (cur === '0' && k !== '.') cur = '';
+      else if (cur === '-0' && k !== '.') cur = '-';
+      tokens[tokens.length - 1] = cur + k;
+    } else tokens.push(k === '.' ? '0.' : k);
+  } else if (OPS.includes(k)) {
+    justDone = false;
+    if (!tokens.length) tokens.push('0');
+    if (OPS.includes(last())) tokens[tokens.length - 1] = k;
+    else tokens.push(k);
+  } else if (k === '=') {
+    if (!tokens.length || justDone) return;
+    const r = evaluate(tokens);
+    const exprText = render(tokens);
+    if (r === null) { showError(); return; }
+    history.unshift({ e: exprText, r });
+    history = history.slice(0, 50);
+    localStorage.setItem(KEY, JSON.stringify(history));
+    $('expr').textContent = exprText + ' =';
+    tokens = [r];
+    justDone = true;
+    $('result').className = 'result';
+    setResult(fmt(r));
+    updateClear(); highlight();
+    return;
+  } else if (k === 'C') {
+    tokens = []; justDone = false;
+  } else if (k === 'back') {
+    if (justDone) { tokens = []; justDone = false; }
+    else if (tokens.length) {
+      const l = last();
+      if (isNum(l) && l.length > 1 && l !== '-0') {
+        tokens[tokens.length - 1] = l.slice(0, -1);
+        if (tokens[tokens.length - 1] === '-') tokens.pop();
+      } else tokens.pop();
+    }
+  } else if (k === '%') {
+    if (isNum(last())) { tokens[tokens.length - 1] = tidy(parseFloat(last()) / 100); justDone = false; }
+  } else if (k === 'neg') {
+    if (isNum(last())) {
+      const l = last();
+      tokens[tokens.length - 1] = l.startsWith('-') ? l.slice(1) : '-' + l;
+      justDone = false;
+    }
+  }
+  draw();
+}
+
+function render(list) {
+  return list.map(t => OPS.includes(t) ? ' ' + SYM[t] + ' ' : fmt(t)).join('');
+}
+function setResult(text) {
+  const el = $('result');
+  el.textContent = text;
+  el.classList.toggle('small', text.length > 9);
+}
+function showError() {
+  $('expr').textContent = render(tokens);
+  $('result').className = 'result err';
+  $('result').textContent = '0으로 나눌 수 없어요';
+  tokens = []; justDone = true; updateClear(); highlight();
+}
+function draw() {
+  $('result').className = 'result';
+  if (!tokens.length) { $('expr').textContent = ''; setResult('0'); }
+  else {
+    const preview = evaluate(tokens);
+    $('expr').textContent = tokens.length > 1 ? render(tokens) : '';
+    setResult(tokens.length > 1 ? fmt(preview ?? '0') : fmt(tokens[0]));
+    if (tokens.length > 1 && isNum(last())) {
+      // 입력 중인 숫자를 크게 보여 주고, 미리보기는 식 옆에
+      setResult(fmt(last()));
+      $('expr').textContent = render(tokens) + (preview !== null ? '  = ' + fmt(preview) : '');
+    }
+  }
+  updateClear(); highlight();
+}
+function updateClear() { $('clearBtn').textContent = tokens.length ? 'C' : 'AC'; }
+function highlight() {
+  document.querySelectorAll('.op').forEach(b => b.classList.toggle('on', b.dataset.k === last() && !justDone));
+}
+
+document.querySelectorAll('.keys button').forEach(b => b.addEventListener('click', () => {
+  if (navigator.vibrate) navigator.vibrate(8);
+  press(b.dataset.k);
+}));
+// 결과 숫자를 두 번 탭하면 부호(+/−) 전환
+$('result').addEventListener('dblclick', () => press('neg'));
+
+document.addEventListener('keydown', e => {
+  const map = { Enter: '=', '=': '=', Backspace: 'back', Escape: 'C', Delete: 'C', x: '*', X: '*' };
+  const k = map[e.key] || e.key;
+  if (/^[0-9.]$/.test(k) || OPS.includes(k) || ['=', 'back', 'C', '%'].includes(k)) { e.preventDefault(); press(k); }
+});
+
+function drawHistory() {
+  const list = $('histList');
+  list.innerHTML = history.length ? '' : '<div class="empty">아직 기록이 없어요</div>';
+  history.forEach(h => {
+    const d = document.createElement('div');
+    d.className = 'item';
+    d.innerHTML = '<small></small><b></b>';
+    d.querySelector('small').textContent = h.e + ' =';
+    d.querySelector('b').textContent = fmt(h.r);
+    d.onclick = () => { tokens = [h.r]; justDone = true; $('expr').textContent = h.e + ' ='; setResult(fmt(h.r)); updateClear(); highlight(); $('history').classList.remove('show'); };
+    list.appendChild(d);
+  });
+}
+$('histBtn').onclick = () => { drawHistory(); $('history').classList.add('show'); };
+$('closeHist').onclick = () => $('history').classList.remove('show');
+$('history').onclick = e => { if (e.target.id === 'history') $('history').classList.remove('show'); };
+$('clearHist').onclick = () => { if (confirm('계산 기록을 모두 지울까요?')) { history = []; localStorage.removeItem(KEY); drawHistory(); } };
+
+draw();
+</script>
+</body>
+</html>
