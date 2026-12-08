@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: write
-  pages: write
 
 concurrency:
   group: cloud-merge
@@ -32,8 +31,3 @@ jobs:
             git merge --no-edit -X theirs "origin/${GITHUB_REF_NAME}"
           fi
           git push origin main
-
-      - name: Pages 다시 빌드 요청
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" || true
