@@ -55,14 +55,23 @@ if errorlevel 1 (
   gh auth login --web --clipboard --git-protocol https --hostname github.com
 )
 
+rem ===== PC 켤 때 자동으로 연결되도록 시작프로그램에 등록 (처음 한 번) =====
+set "STARTUP_LNK=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\말로코딩-시작.lnk"
+set "BAT_PATH=%~f0"
+set "BAT_DIR=%~dp0"
+if not exist "%STARTUP_LNK%" (
+  powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:STARTUP_LNK); $s.TargetPath=$env:BAT_PATH; $s.WorkingDirectory=$env:BAT_DIR; $s.Save()"
+  echo      PC를 켜면 이 창이 자동으로 열리도록 등록했습니다.
+)
+
 echo  [4/4] 휴대폰 연결 시작
 echo.
 echo  ==========================================================
-echo   처음이면: trust 질문에 Yes, Enable Remote Control 에 y
+echo   처음이면: trust 질문에 y, Enable Remote Control 에 y
 echo   Connected 가 뜨면 스페이스바 -^> QR 코드를 휴대폰 카메라로 찍기
 echo   * 이 창을 닫거나 PC를 절전시키면 연결이 끊깁니다.
 echo  ==========================================================
 echo.
 
-claude remote-control --name "%SESSION_NAME%"
+claude remote-control --name "%SESSION_NAME%" --spawn=same-dir
 pause
