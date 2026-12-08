@@ -34,6 +34,20 @@
 - 이후: `git add -A` → `git commit -m "말로코딩: <앱 이름>"` → `git push`
 - 배포 완료 확인: `gh api repos/<계정>/my-apps/pages/builds/latest --jq .status`가 `built`가 될 때까지 20초 간격으로 최대 5번 확인한다. 끝내 안 되면 "1~2분 뒤 열어 보세요"라고 안내한다.
 - `gh`가 로그인되어 있지 않으면 배포하지 말고 "PC에서 `gh auth login`을 먼저 해 주세요"라고 안내한다.
+  (단, 아래 "클라우드 세션"에 해당하면 이 안내를 하지 않는다.)
+
+## 클라우드 세션 (PC 없이 휴대폰에서 작업할 때)
+
+환경변수 `CLAUDE_CODE_REMOTE`가 `true`이거나, 현재 브랜치가 `claude/`로 시작하면 클라우드 세션이다.
+이때는 위 "배포" 대신 아래 순서를 따른다. `gh` 명령은 쓰지 않는다.
+
+1. 앱 만들기, 루트 `index.html`, `프롬프트기록.md`는 위와 똑같이 한다.
+2. 커밋 전에 `git fetch origin main` → `git merge --no-edit origin/main`으로 최신 main을 먼저 합친다.
+3. `git add -A` → `git commit -m "말로코딩: <앱 이름>"` → 지금 브랜치 그대로 `git push -u origin HEAD`.
+   main에 직접 올리려 하지 않는다. 저장소의 `.github/workflows/cloud-merge.yml`이 1분 안에 main에 합쳐 Pages에 반영한다.
+4. 배포 주소의 계정 이름은 `git remote get-url origin`에서 `github.com/` 다음 부분이다.
+5. 1~2분 기다린 뒤 `curl`로 주소가 200인지 확인한다. 네트워크 제한으로 확인할 수 없으면 "1~2분 뒤 열어 보세요"라고 덧붙인다.
+6. Pull Request는 만들지 않는다.
 
 ## 하지 말 것
 
