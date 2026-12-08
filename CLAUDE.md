@@ -31,7 +31,8 @@
   2. `gh repo create my-apps --public --source . --remote origin`
   3. `git add -A`, `git commit -m "처음 올리기"`, `git push -u origin main`
   4. `gh api -X POST repos/<계정>/my-apps/pages -f "source[branch]=main" -f "source[path]=/"`
-- 이후: `git add -A` → `git commit -m "말로코딩: <앱 이름>"` → `git push`
+- 이후: `git add -A` → `git commit -m "말로코딩: <앱 이름>"` → `git pull --no-edit` → `git push`
+  (휴대폰 클라우드 작업이 main에 먼저 들어가 있을 수 있으므로 push 전에 꼭 pull 한다.)
 - 배포 완료 확인: `gh api repos/<계정>/my-apps/pages/builds/latest --jq .status`가 `built`가 될 때까지 20초 간격으로 최대 5번 확인한다. 끝내 안 되면 "1~2분 뒤 열어 보세요"라고 안내한다.
 - `gh`가 로그인되어 있지 않으면 배포하지 말고 "PC에서 `gh auth login`을 먼저 해 주세요"라고 안내한다.
   (단, 아래 "클라우드 세션"에 해당하면 이 안내를 하지 않는다.)
