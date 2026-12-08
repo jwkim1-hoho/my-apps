@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>만보기</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0f1a14; color: #eef5f0; font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 18px 16px 40px; }
+  h1 { font-size: 20px; margin: 0 0 14px; display: flex; justify-content: space-between; align-items: center; }
+  h1 a { font-size: 13px; color: #8fb8a0; text-decoration: none; font-weight: normal; }
+  .ring { position: relative; width: 250px; height: 250px; margin: 6px auto 10px; }
+  .ring svg { transform: rotate(-90deg); }
+  .ring .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .steps { font-size: 52px; font-weight: 800; letter-spacing: -1px; }
+  .goal { font-size: 14px; color: #8fb8a0; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 16px; }
+  .stat { background: #18271e; border-radius: 12px; padding: 12px 6px; text-align: center; }
+  .stat b { display: block; font-size: 20px; }
+  .stat span { font-size: 12px; color: #8fb8a0; }
+  button { font: inherit; border: 0; border-radius: 14px; cursor: pointer; }
+  .main { width: 100%; padding: 18px; font-size: 19px; font-weight: 700; background: #2ecc71; color: #08210f; }
+  .main.on { background: #e74c3c; color: #fff; }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  .row button { flex: 1; padding: 12px; background: #18271e; color: #eef5f0; font-size: 14px; }
+  .status { text-align: center; font-size: 13px; color: #8fb8a0; min-height: 18px; margin: 10px 0; }
+  h2 { font-size: 16px; margin: 22px 0 10px; }
+  .chart { display: flex; align-items: flex-end; gap: 6px; height: 130px; background: #18271e; border-radius: 12px; padding: 12px 10px 6px; }
+  .bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .bar i { width: 100%; background: #2ecc71; border-radius: 6px 6px 2px 2px; min-height: 2px; }
+  .bar i.dim { background: #3c5a47; }
+  .bar small { font-size: 11px; color: #8fb8a0; margin-top: 4px; }
+  .bar em { font-size: 10px; font-style: normal; color: #cfe3d6; margin-bottom: 2px; }
+  .settings { background: #18271e; border-radius: 12px; padding: 12px 14px; }
+  .settings label { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 14px; }
+  .settings input { width: 110px; padding: 8px; border-radius: 8px; border: 1px solid #2d4436; background: #0f1a14; color: #eef5f0; font-size: 15px; text-align: right; }
+  .tip { font-size: 12px; color: #7d9c89; line-height: 1.6; margin-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>👟 만보기 <a href="../../">← 앱 목록</a></h1>
+
+  <div class="ring">
+    <svg width="250" height="250" viewBox="0 0 250 250">
+      <circle cx="125" cy="125" r="110" fill="none" stroke="#18271e" stroke-width="18"/>
+      <circle id="prog" cx="125" cy="125" r="110" fill="none" stroke="#2ecc71" stroke-width="18" stroke-linecap="round"
+        stroke-dasharray="691.15" stroke-dashoffset="691.15" style="transition: stroke-dashoffset .3s"/>
+    </svg>
+    <div class="center">
+      <div class="steps" id="steps">0</div>
+      <div class="goal" id="goalTxt">목표 10,000보</div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b id="dist">0.00</b><span>거리 (km)</span></div>
+    <div class="stat"><b id="kcal">0</b><span>칼로리 (kcal)</span></div>
+    <div class="stat"><b id="pct">0%</b><span>달성률</span></div>
+  </div>
+
+  <button class="main" id="toggle">▶ 걷기 시작</button>
+  <div class="row">
+    <button id="plus">+1 걸음</button>
+    <button id="reset">오늘 기록 초기화</button>
+  </div>
+  <div class="status" id="status">시작을 누르고 휴대폰을 주머니나 손에 들고 걸어 보세요.</div>
+
+  <h2>📅 최근 7일</h2>
+  <div class="chart" id="chart"></div>
+
+  <h2>⚙️ 설정</h2>
+  <div class="settings">
+    <label>하루 목표 (걸음) <input type="number" id="goalIn" min="100" step="500"></label>
+    <label>보폭 (cm) <input type="number" id="strideIn" min="30" max="150"></label>
+    <label>체중 (kg) <input type="number" id="weightIn" min="20" max="200"></label>
+  </div>
+
+  <p class="tip">
+    · 휴대폰의 움직임 센서로 걸음을 셉니다. 이 화면이 켜져 있는 동안만 측정돼요.<br>
+    · 아이폰은 처음 시작할 때 '동작 및 방향' 접근 허용을 눌러 주세요.<br>
+    · 기록은 이 휴대폰에만 저장됩니다.
+  </p>
+</div>
+
+<script>
+const KEY = 'pedometer-v1';
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+let data = JSON.parse(localStorage.getItem(KEY) || 'null') || { goal: 10000, stride: 70, weight: 65, days: {} };
+const save = () => localStorage.setItem(KEY, JSON.stringify(data));
+const $ = id => document.getElementById(id);
+
+function addSteps(n) {
+  const t = today();
+  data.days[t] = (data.days[t] || 0) + n;
+  save(); render();
+}
+
+function render() {
+  const s = data.days[today()] || 0;
+  $('steps').textContent = s.toLocaleString();
+  $('goalTxt').textContent = '목표 ' + data.goal.toLocaleString() + '보';
+  const km = s * data.stride / 100000;
+  $('dist').textContent = km.toFixed(2);
+  $('kcal').textContent = Math.round(km * data.weight * 0.75);
+  const p = Math.min(s / data.goal, 1);
+  $('pct').textContent = Math.round(s / data.goal * 100) + '%';
+  $('prog').style.strokeDashoffset = 691.15 * (1 - p);
+  $('prog').style.stroke = s >= data.goal ? '#f1c40f' : '#2ecc71';
+  renderChart();
+}
+
+function renderChart() {
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const k = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    days.push({ label: i === 0 ? '오늘' : '일월화수목금토'[d.getDay()], v: data.days[k] || 0 });
+  }
+  const max = Math.max(data.goal, ...days.map(d => d.v));
+  $('chart').innerHTML = days.map(d =>
+    `<div class="bar"><em>${d.v ? (d.v >= 1000 ? (d.v/1000).toFixed(1) + 'k' : d.v) : ''}</em>` +
+    `<i class="${d.v >= data.goal ? '' : 'dim'}" style="height:${(d.v / max * 85).toFixed(1)}%"></i><small>${d.label}</small></div>`
+  ).join('');
+}
+
+// ---- 걸음 감지 (가속도 크기의 봉우리 검출) ----
+let running = false, smooth = 9.8, base = 9.8, lastStep = 0, above = false, wakeLock = null;
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x == null) return;
+  const mag = Math.sqrt(a.x*a.x + a.y*a.y + a.z*a.z);
+  smooth = smooth * 0.6 + mag * 0.4;      // 잡음 줄이기
+  base = base * 0.97 + mag * 0.03;        // 평균 수준 추적
+  const now = Date.now();
+  if (!above && smooth > base + 1.3) {
+    above = true;
+    if (now - lastStep > 280) { lastStep = now; addSteps(1); } // 너무 빠른 연속 흔들림은 무시
+  } else if (above && smooth < base + 0.3) {
+    above = false;
+  }
+}
+
+async function start() {
+  if (typeof DeviceMotionEvent === 'undefined') {
+    $('status').textContent = '이 기기는 움직임 센서를 지원하지 않아요. +1 버튼으로 기록할 수 있어요.';
+    return;
+  }
+  if (typeof DeviceMotionEvent.requestPermission === 'function') {
+    try {
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r !== 'granted') { $('status').textContent = '센서 접근이 거부됐어요. 설정에서 허용해 주세요.'; return; }
+    } catch (err) { $('status').textContent = '센서 권한을 요청하지 못했어요.'; return; }
+  }
+  window.addEventListener('devicemotion', onMotion);
+  running = true;
+  $('toggle').textContent = '⏸ 측정 멈추기'; $('toggle').classList.add('on');
+  $('status').textContent = '측정 중… 화면을 켜 둔 채로 걸어 주세요.';
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  setTimeout(() => { if (running && lastStep === 0) $('status').textContent = '측정 중… (걸음이 안 잡히면 휴대폰을 손에 들고 걸어 보세요)'; }, 15000);
+}
+
+function stop() {
+  window.removeEventListener('devicemotion', onMotion);
+  running = false;
+  $('toggle').textContent = '▶ 걷기 시작'; $('toggle').classList.remove('on');
+  $('status').textContent = '측정을 멈췄어요.';
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+}
+
+$('toggle').onclick = () => running ? stop() : start();
+$('plus').onclick = () => addSteps(1);
+$('reset').onclick = () => { if (confirm('오늘 걸음 수를 0으로 만들까요?')) { data.days[today()] = 0; save(); render(); } };
+
+$('goalIn').value = data.goal; $('strideIn').value = data.stride; $('weightIn').value = data.weight;
+$('goalIn').onchange = e => { data.goal = Math.max(100, +e.target.value || 10000); save(); render(); };
+$('strideIn').onchange = e => { data.stride = Math.max(30, +e.target.value || 70); save(); render(); };
+$('weightIn').onchange = e => { data.weight = Math.max(20, +e.target.value || 65); save(); render(); };
+
+document.addEventListener('visibilitychange', async () => {
+  if (running && document.visibilityState === 'visible' && 'wakeLock' in navigator) {
+    try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  }
+});
+setInterval(render, 60000); // 자정이 지나면 새 날로 표시
+render();
+</script>
+</body>
+</html>
