@@ -44,6 +44,21 @@
   .bar .d { margin-top:4px; }
   .bar.today .d { color:var(--text); font-weight:700; }
   .goalline { font-size:12px; color:var(--sub); text-align:right; margin-top:6px; }
+  .remind { padding:12px; }
+  .remind .line { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; font-size:15px; }
+  .remind select { background:var(--bg); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:7px 8px; font-size:14px; }
+  .remind .info { font-size:13px; color:var(--sub); line-height:1.5; }
+  .remind .next { color:var(--blue); font-weight:600; }
+  .toggle { position:relative; width:52px; height:30px; flex:none; }
+  .toggle input { opacity:0; width:0; height:0; }
+  .toggle span { position:absolute; inset:0; background:#33475a; border-radius:30px; transition:.2s; }
+  .toggle span::before { content:""; position:absolute; width:24px; height:24px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s; }
+  .toggle input:checked + span { background:var(--blue); }
+  .toggle input:checked + span::before { transform:translateX(22px); }
+  .banner { position:fixed; left:12px; right:12px; top:12px; max-width:496px; margin:0 auto; background:var(--blue2); color:#fff;
+    border-radius:14px; padding:14px 16px; font-size:15px; box-shadow:0 6px 20px #0008; display:none; z-index:10; }
+  .banner.show { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .banner button { background:#fff; color:var(--blue2); border:none; border-radius:10px; padding:8px 12px; font-size:14px; font-weight:700; }
 </style>
 </head>
 <body>
@@ -66,6 +81,25 @@
   <div class="custom">
     <input id="customMl" type="number" inputmode="numeric" placeholder="직접 입력 (ml)">
     <button id="customAdd">추가</button>
+  </div>
+
+  <h2>⏰ 물 마실 시간 알림</h2>
+  <div class="card remind">
+    <div class="line">알림 켜기
+      <label class="toggle"><input type="checkbox" id="rOn"><span></span></label>
+    </div>
+    <div class="line">알림 간격
+      <select id="rEvery">
+        <option value="30">30분마다</option>
+        <option value="60">1시간마다</option>
+        <option value="90">1시간 30분마다</option>
+        <option value="120">2시간마다</option>
+      </select>
+    </div>
+    <div class="line">알림 시간대
+      <span><select id="rFrom"></select> ~ <select id="rTo"></select></span>
+    </div>
+    <div class="info" id="rInfo"></div>
   </div>
 
   <h2>오늘 마신 기록</h2>
@@ -142,8 +176,98 @@ document.getElementById('goalBtn').onclick = () => {
   const v = parseInt(prompt('하루 목표량(ml)을 입력하세요', goal));
   if (v >= 500 && v <= 6000) { goal = v; try { localStorage.setItem(GKEY, goal); } catch (e) {} render(); }
 };
+/* ===== 물 마실 시간 알림 ===== */
+const RKEY = 'water-remind-v1';
+let rs = { on: false, every: 60, from: 9, to: 21, lastAlert: 0 };
+try { Object.assign(rs, JSON.parse(localStorage.getItem(RKEY)) || {}); } catch (e) {}
+const saveR = () => { try { localStorage.setItem(RKEY, JSON.stringify(rs)); } catch (e) {} };
+let swReg = null;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => swReg = r).catch(() => {});
+
+const rOn = document.getElementById('rOn'), rEvery = document.getElementById('rEvery');
+const rFrom = document.getElementById('rFrom'), rTo = document.getElementById('rTo');
+for (let h = 0; h <= 24; h++) {
+  rFrom.add(new Option(h + '시', h)); rTo.add(new Option(h + '시', h));
+}
+rOn.checked = rs.on; rEvery.value = rs.every; rFrom.value = rs.from; rTo.value = rs.to;
+
+function lastDrinkTime() {
+  const items = data[dayKey(new Date())] || [];
+  if (!items.length) return null;
+  const [h, m] = items[items.length - 1].t.split(':').map(Number);
+  const d = new Date(); d.setHours(h, m, 0, 0); return d.getTime();
+}
+function nextAlertTime() {
+  const now = new Date();
+  const start = new Date(now); start.setHours(rs.from, 0, 0, 0);
+  const base = Math.max(lastDrinkTime() || start.getTime(), rs.lastAlert || 0, start.getTime());
+  return base + rs.every * 60000;
+}
+function inHours(t) { const h = new Date(t).getHours(); return h >= rs.from && h < rs.to; }
+const hm = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+function renderRemind() {
+  const info = document.getElementById('rInfo');
+  if (!rs.on) { info.innerHTML = '알림을 켜면 정한 간격마다 물 마실 시간을 알려 드려요.'; return; }
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const nxt = nextAlertTime();
+  let s = inHours(nxt) && new Date(nxt).getDate() === new Date().getDate()
+    ? `다음 알림: <span class="next">${hm(nxt)}</span> (마지막으로 마신 뒤 ${rs.every}분)`
+    : `오늘 알림 시간대가 끝났어요. 내일 ${rs.from}시부터 다시 알려 드려요.`;
+  if (perm === 'denied') s += '<br>⚠️ 휴대폰 알림이 차단되어 있어 화면 안 알림만 떠요. 브라우저 설정에서 알림을 허용해 주세요.';
+  else if (perm === 'unsupported') s += '<br>⚠️ 이 브라우저는 알림을 지원하지 않아 화면 안 알림만 떠요.';
+  s += '<br>※ 이 페이지를 열어 둔 상태(다른 탭에 둬도 됨)에서 알려 드려요. 브라우저를 완전히 닫으면 알림이 오지 않아요.';
+  info.innerHTML = s;
+}
+
+async function notify() {
+  const title = '💧 물 마실 시간이에요!';
+  const body = `오늘 ${sum(data[dayKey(new Date())]).toLocaleString()}ml / 목표 ${goal.toLocaleString()}ml`;
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try {
+      if (swReg) await swReg.showNotification(title, { body, tag: 'water', renotify: true, vibrate: [200, 100, 200] });
+      else new Notification(title, { body, tag: 'water' });
+    } catch (e) {}
+  }
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  document.getElementById('bannerTxt').textContent = title + ' ' + body;
+  document.getElementById('banner').classList.add('show');
+}
+
+function checkRemind() {
+  if (!rs.on) return;
+  const now = Date.now(), nxt = nextAlertTime();
+  if (now >= nxt && inHours(now)) { rs.lastAlert = now; saveR(); notify(); }
+  renderRemind();
+}
+
+rOn.onchange = async () => {
+  rs.on = rOn.checked;
+  if (rs.on) {
+    rs.lastAlert = Date.now();
+    if ('Notification' in window && Notification.permission === 'default') {
+      try { await Notification.requestPermission(); } catch (e) {}
+    }
+  }
+  saveR(); renderRemind();
+};
+rEvery.onchange = () => { rs.every = +rEvery.value; saveR(); renderRemind(); };
+rFrom.onchange = () => { rs.from = +rFrom.value; saveR(); renderRemind(); };
+rTo.onchange = () => { rs.to = +rTo.value; saveR(); renderRemind(); };
+
+const banner = document.createElement('div');
+banner.className = 'banner'; banner.id = 'banner';
+banner.innerHTML = '<span id="bannerTxt"></span><button id="bannerAdd">200ml 마셨어요</button>';
+document.body.appendChild(banner);
+document.getElementById('bannerAdd').onclick = () => { add(200); banner.classList.remove('show'); };
+banner.onclick = e => { if (e.target === banner || e.target.id === 'bannerTxt') banner.classList.remove('show'); };
+
+const _render = render;
+render = function () { _render(); renderRemind(); };
 render();
-setInterval(() => { if (document.visibilityState === 'visible') render(); }, 60000);
+checkRemind();
+setInterval(() => { checkRemind(); if (document.visibilityState === 'visible') render(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkRemind(); render(); } });
 </script>
 </body>
 </html>
