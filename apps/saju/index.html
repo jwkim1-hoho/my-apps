@@ -59,6 +59,29 @@
   .lucky b { display:block; font-size:16px; color:var(--text); margin-top:3px; }
   .stars { color:#ffb020; font-size:18px; letter-spacing:2px; }
   .again { width:100%; border:1px solid var(--line); background:#fff; color:var(--sub); border-radius:14px; padding:13px; font-size:15px; font-family:inherit; }
+  .seg.mode { margin-bottom:12px; background:#ffe9d6; }
+  .seg.mode button { font-size:16px; padding:11px 0; }
+  .ptitle { font-size:16px; font-weight:700; margin-bottom:10px; }
+  .mhead { text-align:center; background:linear-gradient(160deg,#fff 0,#ffeef0 100%); }
+  .names { display:flex; justify-content:center; align-items:center; gap:10px; font-size:18px; font-weight:700; }
+  .heart { font-size:30px; animation:beat 1.2s infinite; }
+  @keyframes beat { 0%,100% { transform:scale(1); } 15% { transform:scale(1.25); } 30% { transform:scale(1); } }
+  .score { margin-top:6px; font-size:18px; color:#e8577a; }
+  .score b { font-size:54px; }
+  .grade { font-size:17px; font-weight:700; margin-top:2px; }
+  .pair { display:flex; justify-content:center; gap:28px; margin-top:14px; }
+  .pair .gz { width:64px; }
+  .pair .lbl { font-size:12px; color:var(--sub); margin-top:4px; }
+  .item { padding:12px 0; border-bottom:1px solid var(--line); }
+  .item:last-child { border-bottom:none; }
+  .item .it { display:flex; justify-content:space-between; align-items:center; font-weight:700; font-size:15px; margin-bottom:5px; }
+  .badge { font-size:12px; padding:3px 9px; border-radius:20px; font-weight:700; }
+  .badge.good { background:#e5f6ea; color:#2f9a4f; } .badge.soso { background:#fff3d6; color:#b98710; } .badge.care { background:#ffe8e8; color:#d44c4c; }
+  .item .tx { font-size:14px; line-height:1.6; color:#5a4a3c; }
+  .ohrow { display:flex; align-items:center; gap:8px; margin:8px 0; font-size:14px; }
+  .ohrow .who { width:64px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ohrow .dots { display:flex; gap:4px; flex-wrap:wrap; }
+  .ohrow .dot { min-width:30px; text-align:center; border-radius:10px; color:#fff; font-size:12px; padding:3px 6px; }
   .foot { text-align:center; font-size:12px; color:#b5a493; margin-top:14px; line-height:1.6; }
 </style>
 </head>
@@ -70,23 +93,26 @@
     <p>생년월일시로 보는 타고난 기운과 오늘의 운세</p>
   </div>
 
-  <div id="form" class="card">
-    <label class="f">이름 (선택)</label>
-    <input type="text" id="name" placeholder="예: 홍길동" maxlength="10">
-
-    <label class="f">생년월일</label>
-    <div class="seg" id="calSeg"><button data-v="solar" class="on">양력</button><button data-v="lunar">음력</button></div>
-    <div class="row3" style="margin-top:8px">
-      <select id="y"></select><select id="m"></select><select id="d"></select>
-    </div>
-    <label class="chk" id="leapWrap" style="display:none"><input type="checkbox" id="leap"> 윤달</label>
-
-    <label class="f">태어난 시각</label>
-    <input type="time" id="time" value="12:00">
-    <label class="chk"><input type="checkbox" id="noTime"> 태어난 시각을 몰라요</label>
-
+  <div id="form">
+    <div class="seg mode" id="modeSeg"><button data-v="me" class="on">🔮 내 사주</button><button data-v="match">💞 궁합</button></div>
+    <div class="card" id="pA"></div>
+    <div class="card" id="pB" style="display:none"></div>
     <button class="go" id="go">✨ 사주 보기</button>
     <div class="err" id="err"></div>
+  </div>
+
+  <div id="matchResult" style="display:none">
+    <div class="card mhead">
+      <div class="names"><span id="mNameA"></span><span class="heart">💞</span><span id="mNameB"></span></div>
+      <div class="score"><b id="mScore">0</b>점</div>
+      <div class="grade" id="mGrade"></div>
+      <div class="pair" id="mPair"></div>
+    </div>
+    <div class="card"><h2>📝 궁합 풀이</h2><div id="mItems"></div></div>
+    <div class="card"><h2>🌈 두 사람의 오행</h2><div id="mOh"></div><div class="big" id="mOhText" style="margin-top:8px"></div></div>
+    <div class="card"><h2>💌 두 사람에게 한마디</h2><div class="big" id="mAdvice"></div></div>
+    <button class="again" id="mAgain">다시 보기</button>
+    <div class="foot">재미로 보는 궁합이에요. 일간·일지·띠의 합과 충, 오행 보완으로 점수를 냈어요.<br>입력한 정보는 이 휴대폰에만 저장돼요.</div>
   </div>
 
   <div id="result">
@@ -239,36 +265,175 @@ function tenGod(dm, s, yinyang) {
 
 /* ---------- 입력 화면 ---------- */
 const $ = id => document.getElementById(id);
-let cal = 'solar';
+const cal = { a: 'solar', b: 'solar' };
 const thisYear = new Date().getFullYear();
-for (let y = thisYear; y >= 1930; y--) $('y').add(new Option(y + '년', y));
-for (let m = 1; m <= 12; m++) $('m').add(new Option(m + '월', m));
-function fillDays() {
-  const cur = +$('d').value || 1;
-  const max = cal === 'lunar' ? 30 : new Date(+$('y').value, +$('m').value, 0).getDate();
-  $('d').innerHTML = '';
-  for (let d = 1; d <= max; d++) $('d').add(new Option(d + '일', d));
-  $('d').value = Math.min(cur, max);
-}
-$('y').value = 1990; fillDays();
-$('y').onchange = $('m').onchange = fillDays;
-document.querySelectorAll('#calSeg button').forEach(b => b.onclick = () => {
-  cal = b.dataset.v;
-  document.querySelectorAll('#calSeg button').forEach(x => x.classList.toggle('on', x === b));
-  $('leapWrap').style.display = cal === 'lunar' ? 'flex' : 'none';
-  fillDays();
-});
-$('noTime').onchange = () => { $('time').disabled = $('noTime').checked; };
+let mode = 'me';
 
+function personForm(p, title) {
+  return `<div class="ptitle" id="${p}title">${title}</div>
+    <label class="f">이름 (선택)</label>
+    <input type="text" id="${p}name" placeholder="예: 홍길동" maxlength="10">
+    <label class="f">생년월일</label>
+    <div class="seg" id="${p}calSeg"><button data-v="solar" class="on">양력</button><button data-v="lunar">음력</button></div>
+    <div class="row3" style="margin-top:8px"><select id="${p}y"></select><select id="${p}m"></select><select id="${p}d"></select></div>
+    <label class="chk" id="${p}leapWrap" style="display:none"><input type="checkbox" id="${p}leap"> 윤달</label>
+    <label class="f">태어난 시각</label>
+    <input type="time" id="${p}time" value="12:00">
+    <label class="chk"><input type="checkbox" id="${p}noTime"> 태어난 시각을 몰라요</label>`;
+}
+function initPerson(p, title, defYear) {
+  $('p' + p.toUpperCase()).innerHTML = personForm(p, title);
+  for (let y = thisYear; y >= 1930; y--) $(p + 'y').add(new Option(y + '년', y));
+  for (let m = 1; m <= 12; m++) $(p + 'm').add(new Option(m + '월', m));
+  const fill = () => {
+    const cur = +$(p + 'd').value || 1;
+    const max = cal[p] === 'lunar' ? 30 : new Date(+$(p + 'y').value, +$(p + 'm').value, 0).getDate();
+    $(p + 'd').innerHTML = '';
+    for (let d = 1; d <= max; d++) $(p + 'd').add(new Option(d + '일', d));
+    $(p + 'd').value = Math.min(cur, max);
+  };
+  $(p + 'y').value = defYear; fill();
+  $(p + 'y').onchange = $(p + 'm').onchange = fill;
+  const segBtns = document.querySelectorAll(`#${p}calSeg button`);
+  segBtns.forEach(b => b.onclick = () => {
+    cal[p] = b.dataset.v;
+    segBtns.forEach(x => x.classList.toggle('on', x === b));
+    $(p + 'leapWrap').style.display = cal[p] === 'lunar' ? 'flex' : 'none';
+    fill();
+  });
+  $(p + 'noTime').onchange = () => { $(p + 'time').disabled = $(p + 'noTime').checked; };
+  try {
+    const s = JSON.parse(localStorage.getItem('saju-last-' + p));
+    if (s) {
+      $(p + 'name').value = s.name || ''; $(p + 'y').value = s.y; $(p + 'm').value = s.m;
+      if (s.cal === 'lunar') document.querySelector(`#${p}calSeg [data-v=lunar]`).click();
+      fill(); $(p + 'd').value = s.d; $(p + 'leap').checked = !!s.leap;
+      $(p + 'time').value = s.time || '12:00'; $(p + 'noTime').checked = !!s.noTime; $(p + 'time').disabled = !!s.noTime;
+    }
+  } catch (e) {}
+}
+// 예전 버전 저장값 옮기기
 try {
-  const s = JSON.parse(localStorage.getItem('saju-last-v1'));
-  if (s) {
-    $('name').value = s.name || ''; $('y').value = s.y; $('m').value = s.m;
-    if (s.cal === 'lunar') document.querySelector('#calSeg [data-v=lunar]').click();
-    fillDays(); $('d').value = s.d; $('leap').checked = !!s.leap;
-    $('time').value = s.time || '12:00'; $('noTime').checked = !!s.noTime; $('time').disabled = !!s.noTime;
-  }
+  const old = localStorage.getItem('saju-last-v1');
+  if (old && !localStorage.getItem('saju-last-a')) localStorage.setItem('saju-last-a', old);
 } catch (e) {}
+initPerson('a', '🙋 나', 1990);
+initPerson('b', '💗 상대방', 1990);
+
+function readPerson(p) {
+  const fy = +$(p + 'y').value, fm = +$(p + 'm').value, fd = +$(p + 'd').value;
+  let y = fy, m = fm, d = fd;
+  const noTime = $(p + 'noTime').checked, leap = $(p + 'leap').checked;
+  const [hh, mi] = ($(p + 'time').value || '12:00').split(':').map(Number);
+  const name = $(p + 'name').value.trim();
+  let lunarTxt = '';
+  if (cal[p] === 'lunar') {
+    const r = lunarToSolar(y, m, d, leap);
+    if (!r) throw (mode === 'match' ? (p === 'a' ? '나: ' : '상대방: ') : '') + '해당 음력 날짜가 없어요. 날짜나 윤달 여부를 확인해 주세요.';
+    lunarTxt = ` (음력 ${y}.${m}.${d}${leap ? ' 윤달' : ''})`;
+    [y, m, d] = r;
+  }
+  try { localStorage.setItem('saju-last-' + p, JSON.stringify({ name, cal: cal[p], y: fy, m: fm, d: fd, leap,
+    time: $(p + 'time').value, noTime })); } catch (e) {}
+  return { name, y, m, d, hh, mi, noTime, lunarTxt, S: calcSaju(y, m, d, hh, mi, !noTime) };
+}
+
+document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => {
+  mode = b.dataset.v;
+  document.querySelectorAll('#modeSeg button').forEach(x => x.classList.toggle('on', x === b));
+  const match = mode === 'match';
+  $('pB').style.display = match ? 'block' : 'none';
+  $('atitle').style.display = match ? 'block' : 'none';
+  $('go').textContent = match ? '💞 궁합 보기' : '✨ 사주 보기';
+  document.querySelector('.hero .sun').textContent = match ? '💞' : '🌞';
+  document.querySelector('.hero h1').textContent = match ? '사주 궁합' : '나의 사주';
+  document.querySelector('.hero p').textContent = match ? '두 사람의 사주로 보는 인연과 궁합' : '생년월일시로 보는 타고난 기운과 오늘의 운세';
+  $('err').textContent = '';
+});
+$('atitle').style.display = 'none';
+
+/* ---------- 궁합 계산 ---------- */
+const isGanHap = (a, b) => a !== b && a % 5 === b % 5;
+const isYukHap = (a, b) => (a + b) % 12 === 1;
+const isSamHap = (a, b) => a !== b && a % 4 === b % 4;
+const isChung = (a, b) => Math.abs(a - b) === 6;
+const GEN = ['나무가 불을 살리듯','불이 흙을 데우듯','흙이 쇠를 품듯','쇠가 물을 맺듯','물이 나무를 키우듯'];
+function ohCount(S) {
+  const c = [0,0,0,0,0];
+  [S.yS, S.mS, S.dS, S.hS].forEach(s => s !== null && c[stemEl(s)]++);
+  [S.yB, S.mB, S.dB, S.hB].forEach(b => b !== null && c[BR_EL[b]]++);
+  return c;
+}
+function calcMatch(A, B) {
+  const a = A.S, b = B.S, nA = A.name || '나', nB = B.name || '상대방';
+  const items = []; let score = 60;
+  // 1) 일간: 두 사람의 본성
+  const ea = stemEl(a.dS), eb = stemEl(b.dS), diff = ((eb - ea) % 5 + 5) % 5;
+  const gA = `${STEM[a.dS]}${EL[ea]}`, gB = `${STEM[b.dS]}${EL[eb]}`;
+  if (isGanHap(a.dS, b.dS)) { score += 16; items.push(['💍 마음의 궁합 (일간)', 'good', '천간합',
+    `${gA}과 ${gB}은 서로 끌어당겨 하나로 묶이는 '천간합' 관계예요. 처음 만나도 오래 안 듯 편안하고, 서로에게 자연스럽게 마음이 가요.`]); }
+  else if (diff === 1 || diff === 4) {
+    score += 11; const giver = diff === 1 ? [nA, nB, ea] : [nB, nA, eb];
+    items.push(['🌱 마음의 궁합 (일간)', 'good', '상생', `${gA}과 ${gB}은 서로 살려 주는 '상생' 관계예요. ${GEN[giver[2]]} ${giver[0]}님이 ${giver[1]}님을 북돋아 주는 따뜻한 사이예요.`]); }
+  else if (diff === 0) { score += 6; items.push(['🤝 마음의 궁합 (일간)', 'soso', '같은 기운',
+    `두 사람 모두 ${EL[ea]} 기운이라 생각과 취향이 비슷해요. 말이 잘 통하는 친구 같은 사이지만, 가끔은 서로 양보하는 연습이 필요해요.`]); }
+  else { score += 1; items.push(['⚡ 마음의 궁합 (일간)', 'care', '상극',
+    `${gA}과 ${gB}은 서로 다른 방향의 기운이에요. 다른 점이 매력이 되기도 하니, 상대의 방식을 존중하면 서로를 크게 성장시켜요.`]); }
+  // 2) 일지: 함께 사는 모습
+  const da = a.dB, db = b.dB, dTxt = `${BR[da]}(${BR_H[da]})와 ${BR[db]}(${BR_H[db]})`;
+  if (isYukHap(da, db)) { score += 11; items.push(['🏡 생활 궁합 (일지)', 'good', '육합', `${dTxt}는 '육합'으로 손발이 척척 맞아요. 함께 생활할수록 편안함이 커지는 사이예요.`]); }
+  else if (isSamHap(da, db)) { score += 8; items.push(['🏡 생활 궁합 (일지)', 'good', '삼합', `${dTxt}는 '삼합'으로 같은 목표를 향해 힘을 모아요. 함께하면 일이 잘 풀리는 팀이에요.`]); }
+  else if (isChung(da, db)) { score -= 5; items.push(['🏡 생활 궁합 (일지)', 'care', '충', `${dTxt}는 '충' 관계라 생활 습관이 부딪힐 수 있어요. 서로의 공간과 시간을 존중하면 오히려 활력이 되는 사이예요.`]); }
+  else if (da === db) { score += 3; items.push(['🏡 생활 궁합 (일지)', 'soso', '같은 자리', `둘 다 ${BR[da]}(${BR_H[da]})라 생활 리듬이 닮았어요. 편안하지만 새로운 자극을 함께 만들어 보세요.`]); }
+  else { score += 4; items.push(['🏡 생활 궁합 (일지)', 'soso', '무난', `${dTxt}는 크게 부딪히지 않는 무난한 관계예요. 작은 배려가 쌓일수록 더 단단해져요.`]); }
+  // 3) 띠
+  const ya = a.yB, yb = b.yB, tTxt = `${ANIMAL[ya]}띠와 ${ANIMAL[yb]}띠`;
+  if (isYukHap(ya, yb)) { score += 7; items.push(['🐾 띠 궁합', 'good', '육합', `${tTxt}는 서로 잘 맞는 '육합' 띠예요. 가족·친구들에게도 잘 어울린다는 말을 들어요.`]); }
+  else if (isSamHap(ya, yb)) { score += 6; items.push(['🐾 띠 궁합', 'good', '삼합', `${tTxt}는 '삼합' 띠라 뜻이 잘 맞고 함께 있으면 든든해요.`]); }
+  else if (isChung(ya, yb)) { score -= 3; items.push(['🐾 띠 궁합', 'care', '충', `${tTxt}는 '충' 띠라 성향 차이가 있어요. 다툼이 생기면 바로 대화로 푸는 게 좋아요.`]); }
+  else if (ya === yb) { score += 4; items.push(['🐾 띠 궁합', 'soso', '같은 띠', `둘 다 ${ANIMAL[ya]}띠! 공감대가 크고 대화가 잘 통해요.`]); }
+  else { score += 3; items.push(['🐾 띠 궁합', 'soso', '무난', `${tTxt}는 무난하게 어울리는 띠예요.`]); }
+  // 4) 오행 보완
+  const ca = ohCount(a), cb = ohCount(b);
+  const helpAB = [0,1,2,3,4].filter(i => ca[i] === 0 && cb[i] >= 2);
+  const helpBA = [0,1,2,3,4].filter(i => cb[i] === 0 && ca[i] >= 2);
+  score += Math.min(10, (helpAB.length + helpBA.length) * 4);
+  let ohTxt = '';
+  if (helpAB.length) ohTxt += `${nA}님에게 없는 <b>${helpAB.map(i => EL[i]).join('·')}</b> 기운을 ${nB}님이 채워 줘요. `;
+  if (helpBA.length) ohTxt += `${nB}님에게 없는 <b>${helpBA.map(i => EL[i]).join('·')}</b> 기운을 ${nA}님이 채워 줘요. `;
+  if (!ohTxt) ohTxt = '두 사람의 오행이 비슷하게 짜여 있어 서로 이해하기 쉬운 편이에요. ';
+  else ohTxt += '서로의 빈자리를 채워 주는 좋은 짝이에요.';
+  score = Math.max(45, Math.min(99, score));
+  return { score, items, ca, cb, ohTxt };
+}
+const GRADE = [[90,'천생연분 💘','하늘이 맺어 준 인연이에요! 지금처럼 서로를 아끼면 어떤 일도 함께 이겨 낼 수 있어요.'],
+  [80,'찰떡궁합 💕','함께할수록 빛나는 사이예요. 고마운 마음을 자주 표현하면 더 깊어져요.'],
+  [70,'좋은 인연 💗','서로에게 좋은 영향을 주는 사이예요. 다른 점은 대화로 채우면 금상첨화!'],
+  [60,'맞춰 가는 사이 🤝','처음엔 다른 점이 보여도, 맞춰 갈수록 단단해지는 관계예요. 작은 배려를 꾸준히 해 보세요.'],
+  [0,'노력하면 빛나는 사이 🌱','다른 만큼 배울 것이 많은 사이예요. 서로의 방식을 인정하면 누구보다 든든한 짝이 돼요.']];
+
+function showMatch(A, B) {
+  const r = calcMatch(A, B), nA = A.name || '나', nB = B.name || '상대방';
+  $('mNameA').textContent = nA; $('mNameB').textContent = nB;
+  const g = GRADE.find(x => r.score >= x[0]);
+  $('mGrade').textContent = g[1];
+  const mini = (P, n) => `<div><div class="gz el-${EL[stemEl(P.S.dS)]}"><b>${STEM_H[P.S.dS]}</b><span>${STEM[P.S.dS]}${EL[stemEl(P.S.dS)]}</span></div>
+    <div class="gz el-${EL[BR_EL[P.S.dB]]}"><b>${BR_H[P.S.dB]}</b><span>${BR[P.S.dB]}</span></div><div class="lbl">${n} · ${ANIMAL[P.S.yB]}띠</div></div>`;
+  $('mPair').innerHTML = mini(A, nA) + mini(B, nB);
+  $('mItems').innerHTML = r.items.map(([t, cls, badge, tx]) =>
+    `<div class="item"><div class="it">${t}<span class="badge ${cls}">${badge}</span></div><div class="tx">${tx}</div></div>`).join('');
+  const row = (n, c) => `<div class="ohrow"><span class="who">${n}</span><div class="dots">${c.map((v, i) =>
+    `<span class="dot" style="background:${EL_COLOR[i]};opacity:${v ? 1 : .3}">${EL[i]} ${v}</span>`).join('')}</div></div>`;
+  $('mOh').innerHTML = row(nA, r.ca) + row(nB, r.cb);
+  $('mOhText').innerHTML = r.ohTxt;
+  $('mAdvice').textContent = g[2];
+  let n = 0; const el = $('mScore'); el.textContent = 0;
+  const t = setInterval(() => { n = Math.min(r.score, n + 3); el.textContent = n; if (n >= r.score) clearInterval(t); }, 25);
+  $('form').style.display = 'none';
+  $('matchResult').style.display = 'block';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+$('mAgain').onclick = () => { $('matchResult').style.display = 'none'; $('form').style.display = 'block'; window.scrollTo({ top: 0 }); };
 
 /* ---------- 결과 화면 ---------- */
 function gzBox(s, b, label, ssTxt, isMe) {
@@ -282,21 +447,11 @@ function gzBox(s, b, label, ssTxt, isMe) {
 
 $('go').onclick = () => {
   $('err').textContent = '';
-  let y = +$('y').value, m = +$('m').value, d = +$('d').value;
-  const noTime = $('noTime').checked;
-  const [hh, mi] = ($('time').value || '12:00').split(':').map(Number);
-  const name = $('name').value.trim();
-  let lunarTxt = '';
-  if (cal === 'lunar') {
-    const r = lunarToSolar(y, m, d, $('leap').checked);
-    if (!r) { $('err').textContent = '해당 음력 날짜가 없어요. 날짜나 윤달 여부를 확인해 주세요.'; return; }
-    lunarTxt = ` (음력 ${y}.${m}.${d}${$('leap').checked ? ' 윤달' : ''})`;
-    [y, m, d] = r;
-  }
-  try { localStorage.setItem('saju-last-v1', JSON.stringify({ name, cal, y: +$('y').value, m: +$('m').value, d: +$('d').value,
-    leap: $('leap').checked, time: $('time').value, noTime })); } catch (e) {}
-
-  const S = calcSaju(y, m, d, hh, mi, !noTime);
+  let A, B;
+  try { A = readPerson('a'); if (mode === 'match') B = readPerson('b'); }
+  catch (e) { $('err').textContent = e; return; }
+  if (mode === 'match') { showMatch(A, B); return; }
+  const { name, y, m, d, hh, mi, noTime, lunarTxt, S } = A;
   const dm = S.dS;
   const HID = [9,5,0,1,4,2,3,5,6,7,4,8]; // 지지 본기(정기)
   const ss = (s, b) => s === null ? ['', ''] : [tenGod(dm, s, s % 2), tenGod(dm, HID[b], HID[b] % 2)];
