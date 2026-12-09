@@ -56,6 +56,21 @@
   .add button { padding:0 14px; border:none; border-radius:9px; background:var(--red); color:#fff; font-size:14px; font-weight:600; cursor:pointer; }
   .empty { text-align:center; color:var(--sub); padding:20px 0; font-size:14px; }
   .tip { font-size:12px; color:var(--sub); line-height:1.6; background:#1a1512; border-radius:12px; padding:12px; margin-top:16px; }
+  .tabs { display:flex; gap:6px; margin-bottom:8px; }
+  .tab { flex:1; padding:10px 4px; border-radius:11px; border:1px solid var(--line); background:var(--card); color:var(--sub); font-size:14px; font-weight:600; cursor:pointer; }
+  .tab.on { background:var(--red); border-color:var(--red); color:#fff; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:14px; font-size:14px; line-height:1.65; }
+  .panel.hide { display:none; }
+  .panel p { margin:8px 0; } .panel ul { margin:6px 0; padding-left:18px; } .panel li { margin-bottom:6px; }
+  .ptitle { font-weight:700; font-size:16px; } .ptitle small { font-weight:400; color:var(--sub); font-size:12px; margin-left:4px; }
+  .stat { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:10px 0; text-align:center; }
+  .stat div { background:#15110f; border-radius:10px; padding:8px 0; } .stat b { display:block; font-size:18px; color:var(--amber); } .stat span { font-size:11.5px; color:var(--sub); }
+  .note { font-size:12px; color:var(--sub); }
+  .rv { border-left:3px solid var(--green); padding:2px 0 2px 10px; margin:8px 0; }
+  .rv.b { border-color:var(--red); }
+  .rv small { display:block; color:var(--sub); font-size:11.5px; }
+  .info { font-size:13px; color:var(--sub); margin-bottom:10px; line-height:1.7; }
+  .info a { color:var(--text); }
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#000c; padding:10px 16px; border-radius:20px; font-size:13px; display:none; }
 </style>
 </head>
@@ -65,6 +80,26 @@
     <h1>🏮 <em>생전포차</em> 리뷰 모아보기</h1>
     <p class="desc">가맹점을 누르면 네이버 최신 리뷰·블로그·평점으로 바로 이동해요.</p>
   </header>
+
+  <div class="tabs">
+    <button class="tab on" data-t="brief">📋 총평</button>
+    <button class="tab" data-t="good">👍 좋은 리뷰</button>
+    <button class="tab" data-t="bad">👎 아쉬운 리뷰</button>
+  </div>
+  <div class="panel" id="p-brief">
+    <div class="ptitle">생전포차 리뷰 총평 <small>2026-12-09 기준</small></div>
+    <div class="stat"><div><b>19</b><span>전국 가맹점</span></div><div><b>3곳</b><span>후기 확인</span></div><div><b>8건</b><span>분석한 후기</span></div></div>
+    <p><b>한 줄 요약:</b> "싸고 분위기 좋은 2차 포차". 가격과 분위기는 칭찬이 많고, 음식 완성도와 편의시설은 지점에 따라 아쉽다는 말이 나와요.</p>
+    <ul>
+      <li><b>강점</b> · <b>500원 슬러시 막걸리</b>가 가장 많이 언급됐어요. 저렴한 전·안주, 다양한 이색 전 메뉴, 레트로 포차 감성도 공통으로 칭찬받아요.</li>
+      <li><b>약점</b> · 전이 <b>기름지거나 덜 바삭하다</b>는 지적이 가장 구체적이에요. 일부 메뉴(김치어묵우동, 오이탕탕이)는 맛이 아쉽다는 평이 있고, 인기 시간대에는 막걸리가 품절되기도 해요.</li>
+      <li><b>매장 환경</b> · 부산송도점은 매장 안에 화장실이 없다는 불편이 언급됐어요.</li>
+      <li><b>평점</b> · 공개 사이트 평점은 표본이 거의 없어 믿기 어려워요. 정확한 별점은 지점 카드의 네이버 버튼으로 확인한 뒤 메모해 두세요.</li>
+    </ul>
+    <p class="note">⚠️ 자동 수집으로는 네이버 지도·블로그 화면을 열 수 없어서, 공개 블로그와 다이닝코드 후기를 모아 정리했어요. 부산송도점 후기가 대부분이라 브랜드 전체를 대표하지는 않아요.</p>
+  </div>
+  <div class="panel hide" id="p-good"></div>
+  <div class="panel hide" id="p-bad"></div>
 
   <div class="brand">
     <b>브랜드 전체 최신 반응</b>
@@ -111,16 +146,55 @@
 <script>
 const BRAND = '생전포차';
 const KEY = 'saengjeon-review-v1';
+// 공식 홈페이지(sjpocha.com) 전국 매장 안내 기준, 2026-12-09 확인
 const SEED = [
-  { name: '성복데이파크점', region: '경기' }
+  { name: '성복데이파크점', region: '경기', addr: '경기 용인시 수지구 성복2로 51', tel: '031-265-9282' },
+  { name: '수지구청점', region: '경기', addr: '경기 용인시 수지구 풍덕천로147번길 11 105호', tel: '031-262-1486' },
+  { name: '구리토평점', region: '경기', addr: '경기 구리시 벌말로147번길 58-4 1층', tel: '0507-1305-0425' },
+  { name: '수원영통점', region: '경기', addr: '경기 수원시 영통구 청명남로50번길 13-4 1층', tel: '0507-1375-7427' },
+  { name: '시흥대야점', region: '경기', addr: '경기 시흥시 비둘기공원6길 10 106호', tel: '0507-1308-2159' },
+  { name: '부천원미점', region: '경기', addr: '경기 부천시 원미구 원미로 136-3 1층', tel: '0507-1389-9935' },
+  { name: '연신내점', region: '서울', addr: '서울 은평구 통일로85길 7-1 1층', tel: '0507-1488-1732' },
+  { name: '역촌역점', region: '서울', addr: '서울 은평구 연서로6길 22 1층', tel: '0507-1401-1704' },
+  { name: '영종하늘도시점', region: '인천', addr: '인천 영종구 하늘중앙로195번길 18', tel: '0507-1371-1605' },
+  { name: '부평구청역점', region: '인천', addr: '인천 부평구 길주남로 29', tel: '0507-1351-6919' },
+  { name: '강릉입암점', region: '강원', addr: '강원 강릉시 입암로 33 1층 107호', tel: '0507-1322-7708' },
+  { name: '충북제천점', region: '충북', addr: '충북 제천시 의림대로11길 17', tel: '0507-1319-7468' },
+  { name: '남원도통점', region: '전북', addr: '전북 남원시 춘향로 36 1층 102호', tel: '0507-1407-9393' },
+  { name: '전주평화점', region: '전북', addr: '전북 전주시 완산구 평화로 142 1층', tel: '0507-1450-1313' },
+  { name: '광주본점', region: '광주·전남', addr: '광주 북구 동문대로249번길 12 B107호', tel: '062-262-1122' },
+  { name: '순천금당점', region: '광주·전남', addr: '전남 순천시 대석3길 24', tel: '0507-1331-2584' },
+  { name: '부산송도점', region: '부산·경남', addr: '부산 서구 송도해변로 55', tel: '010-3444-2106' },
+  { name: '김해내외점', region: '부산·경남', addr: '경남 김해시 함박로119번길 9 101호', tel: '0507-1410-1966' },
+  { name: '마산호계점', region: '부산·경남', addr: '경남 창원시 마산회원구 내서읍 호원로 257 101호', tel: '0507-1369-2549' }
 ];
+
+// 2026-12-09 공개 후기(블로그·다이닝코드)에서 정리한 지점별 반응
+const NOTES = {
+  '부산송도점': {
+    good: ['500원 슬러시 막걸리가 시원하고 좋다 (여러 후기 공통)', '전·안주 가격이 저렴하고 막걸리 세트도 싸다', '메뉴가 다양하고 이색 전이 많다', '아늑한 포차 분위기라 대화하기 좋다, 2차 자리로 좋다'],
+    bad: ['전이 기름지거나 질퍽했다, 바삭하게 요청했는데 반영이 안 됐다', '김치어묵우동 맛이 아쉬웠다', '오이탕탕이는 기본 찬 수준', '매장 안에 화장실이 없어 맞은편 공용화장실을 써야 한다', '인기 시간대 슬러시 막걸리 품절'],
+    src: '블로그 후기 5건 (11월, 다이닝코드 수집)'
+  },
+  '광주본점': { good: ['가성비가 좋고 맛도 있다'], bad: [], src: '다이닝코드 리뷰 1건 (약 7개월 전)' },
+  '성복데이파크점': { good: ['500원 막걸리 언급, 가성비 메뉴가 가득', '포차 감성이 좋다', '데이파크 A동 1층이라 찾기 쉽다'], bad: [], src: '블로그 후기 2건' }
+};
 
 let state = load();
 let region = '전체';
 
+function blank(s) { return { id: uid(), name: s.name, region: s.region, addr: s.addr || '', tel: s.tel || '', rating: '', visit: '', blog: '', link: '', fav: false, updated: '' }; }
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.stores)) return s; } catch (e) {}
-  return { stores: SEED.map(s => ({ id: uid(), name: s.name, region: s.region, rating: '', visit: '', blog: '', link: '', fav: false, updated: '' })) };
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (!s || !Array.isArray(s.stores)) s = { stores: [] };
+  // 새 가맹점은 합치고, 이미 있는 지점은 주소·전화만 채운다 (메모는 유지)
+  SEED.forEach(seed => {
+    const ex = s.stores.find(x => x.name === seed.name);
+    if (ex) { ex.addr = ex.addr || seed.addr; ex.tel = ex.tel || seed.tel; ex.region = ex.region || seed.region; }
+    else s.stores.push(blank(seed));
+  });
+  return s;
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
 function uid() { return Math.random().toString(36).slice(2, 10); }
@@ -240,7 +314,7 @@ document.getElementById('addBtn').addEventListener('click', () => {
   let name = n.value.trim().replace(/^생전포차\s*/, '');
   if (!name) { toast('지점명을 입력해 주세요'); return; }
   if (state.stores.some(s => s.name === name)) { toast('이미 있는 지점이에요'); return; }
-  state.stores.push({ id: uid(), name, region: r.value.trim(), rating: '', visit: '', blog: '', link: '', fav: false, updated: '' });
+  state.stores.push(blank({ name, region: r.value.trim() }));
   n.value = ''; r.value = ''; save(); render(); toast(`'${name}' 추가했어요`);
 });
 
