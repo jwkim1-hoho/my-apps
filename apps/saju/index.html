@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>나의 사주</title>
+<style>
+  :root { --bg:#fff8ef; --card:#ffffff; --line:#f1e3cf; --text:#3b2f25; --sub:#8a7866; --main:#ff8a5b; --main2:#ffb36b;
+    --wood:#4caf6a; --fire:#ef5350; --earth:#e0a526; --metal:#9aa3ad; --water:#3d7bd9; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:linear-gradient(180deg,#fff1dc 0,#fff8ef 260px); color:var(--text);
+    font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; min-height:100vh; }
+  .wrap { max-width:520px; margin:0 auto; padding:22px 16px 48px; }
+  .hero { text-align:center; margin-bottom:18px; }
+  .hero .sun { font-size:46px; }
+  .hero h1 { margin:4px 0 4px; font-size:24px; }
+  .hero p { margin:0; color:var(--sub); font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px; margin-bottom:14px;
+    box-shadow:0 4px 14px #f3d9b833; }
+  label.f { display:block; font-size:13px; color:var(--sub); margin:12px 0 6px; font-weight:600; }
+  label.f:first-child { margin-top:0; }
+  input[type=text], input[type=time], select { width:100%; background:#fffdf9; border:1px solid var(--line); color:var(--text);
+    border-radius:12px; padding:11px 12px; font-size:16px; font-family:inherit; }
+  .seg { display:flex; background:#fdf0e0; border-radius:12px; padding:4px; gap:4px; }
+  .seg button { flex:1; border:none; background:none; padding:9px 0; border-radius:9px; font-size:15px; color:var(--sub); font-family:inherit; }
+  .seg button.on { background:#fff; color:var(--main); font-weight:700; box-shadow:0 1px 4px #0001; }
+  .row3 { display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:8px; }
+  .chk { display:flex; align-items:center; gap:6px; font-size:14px; color:var(--sub); margin-top:8px; }
+  .chk input { width:18px; height:18px; accent-color:var(--main); }
+  .go { width:100%; margin-top:18px; border:none; border-radius:14px; padding:15px; font-size:17px; font-weight:700; color:#fff;
+    background:linear-gradient(90deg,var(--main),var(--main2)); box-shadow:0 6px 16px #ff8a5b55; font-family:inherit; }
+  .go:active { transform:scale(.98); }
+  .err { color:#e05252; font-size:14px; margin-top:10px; min-height:18px; text-align:center; }
+  #result { display:none; }
+  .title { font-size:18px; font-weight:700; margin:0 0 4px; }
+  .small { font-size:13px; color:var(--sub); line-height:1.5; }
+  .pillars { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:12px; }
+  .pil { text-align:center; }
+  .pil .h { font-size:12px; color:var(--sub); margin-bottom:6px; }
+  .pil .ss { font-size:11px; color:var(--sub); height:16px; }
+  .gz { border-radius:14px; padding:8px 0; color:#fff; margin:3px 0; }
+  .gz b { display:block; font-size:28px; line-height:1.1; font-family:"Noto Serif KR","Batang",serif; }
+  .gz span { font-size:12px; opacity:.95; }
+  .gz.none { background:#f3ece3; color:#b9a998; }
+  .el-목 { background:var(--wood); } .el-화 { background:var(--fire); } .el-토 { background:var(--earth); }
+  .el-금 { background:var(--metal); } .el-수 { background:var(--water); }
+  .me { outline:3px solid #ffcf5a; outline-offset:2px; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  .big { font-size:15px; line-height:1.7; }
+  .tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .tag { background:#fff1e4; color:#c46a3a; font-size:13px; padding:5px 10px; border-radius:20px; }
+  .bars .b { display:flex; align-items:center; gap:8px; margin:8px 0; font-size:14px; }
+  .bars .b .n { width:34px; font-weight:700; }
+  .bars .b .track { flex:1; height:14px; background:#f6eee4; border-radius:10px; overflow:hidden; }
+  .bars .b .fill { height:100%; border-radius:10px; transition:width .8s; }
+  .bars .b .c { width:24px; text-align:right; color:var(--sub); }
+  .lucky { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; text-align:center; }
+  .lucky div { background:#fff7ec; border-radius:12px; padding:10px 4px; font-size:12px; color:var(--sub); }
+  .lucky b { display:block; font-size:16px; color:var(--text); margin-top:3px; }
+  .stars { color:#ffb020; font-size:18px; letter-spacing:2px; }
+  .again { width:100%; border:1px solid var(--line); background:#fff; color:var(--sub); border-radius:14px; padding:13px; font-size:15px; font-family:inherit; }
+  .foot { text-align:center; font-size:12px; color:#b5a493; margin-top:14px; line-height:1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="sun">🌞</div>
+    <h1>나의 사주</h1>
+    <p>생년월일시로 보는 타고난 기운과 오늘의 운세</p>
+  </div>
+
+  <div id="form" class="card">
+    <label class="f">이름 (선택)</label>
+    <input type="text" id="name" placeholder="예: 홍길동" maxlength="10">
+
+    <label class="f">생년월일</label>
+    <div class="seg" id="calSeg"><button data-v="solar" class="on">양력</button><button data-v="lunar">음력</button></div>
+    <div class="row3" style="margin-top:8px">
+      <select id="y"></select><select id="m"></select><select id="d"></select>
+    </div>
+    <label class="chk" id="leapWrap" style="display:none"><input type="checkbox" id="leap"> 윤달</label>
+
+    <label class="f">태어난 시각</label>
+    <input type="time" id="time" value="12:00">
+    <label class="chk"><input type="checkbox" id="noTime"> 태어난 시각을 몰라요</label>
+
+    <button class="go" id="go">✨ 사주 보기</button>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div id="result">
+    <div class="card">
+      <p class="title" id="rTitle"></p>
+      <div class="small" id="rSub"></div>
+      <div class="pillars" id="pillars"></div>
+      <div class="small" style="margin-top:10px;text-align:center">노란 테두리가 나를 나타내는 <b>일간</b>이에요</div>
+    </div>
+
+    <div class="card">
+      <h2 id="dmTitle"></h2>
+      <div class="big" id="dmText"></div>
+      <div class="tags" id="dmTags"></div>
+    </div>
+
+    <div class="card">
+      <h2>🌈 오행 분포</h2>
+      <div class="bars" id="bars"></div>
+      <div class="big" id="ohText" style="margin-top:8px"></div>
+      <div class="lucky" id="lucky"></div>
+    </div>
+
+    <div class="card">
+      <h2>🍀 오늘의 운세 <span class="small" id="todayDate"></span></h2>
+      <div class="stars" id="tStars"></div>
+      <div class="big" id="tText" style="margin-top:6px"></div>
+    </div>
+
+    <button class="again" id="again">다른 사람 사주 보기</button>
+    <div class="foot">재미로 보는 사주예요. 절기는 천문 계산, 시각은 서울 기준 태양시로 보정했어요.<br>입력한 정보는 이 휴대폰에만 저장돼요.</div>
+  </div>
+</div>
+
+<script>
+const STEM = ['갑','을','병','정','무','기','경','신','임','계'];
+const STEM_H = ['甲','乙','丙','丁','戊','己','庚','辛','壬','癸'];
+const BR = ['자','축','인','묘','진','사','오','미','신','유','술','해'];
+const BR_H = ['子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥'];
+const ANIMAL = ['쥐','소','호랑이','토끼','용','뱀','말','양','원숭이','닭','개','돼지'];
+const EL = ['목','화','토','금','수'];
+const EL_HAN = ['木','火','土','金','水'];
+const EL_COLOR = ['#4caf6a','#ef5350','#e0a526','#9aa3ad','#3d7bd9'];
+const stemEl = s => Math.floor(s / 2);
+const BR_EL = [4,2,0,0,2,1,1,2,3,3,2,4];
+
+const DM = [
+  ['큰 나무 🌳','곧게 뻗은 큰 나무처럼 반듯하고 앞장서는 힘이 있어요. 목표가 생기면 꾸준히 밀고 나가고, 주변 사람을 이끄는 리더 기질이 있어요.',['리더십','추진력','정직함','성장']],
+  ['꽃과 덩굴 🌷','바람에 부드럽게 휘는 화초처럼 유연하고 친화력이 좋아요. 어떤 환경에서도 잘 적응하고, 사람 사이를 잘 이어 줘요.',['유연함','친화력','끈기','센스']],
+  ['밝은 태양 ☀️','세상을 환하게 비추는 태양처럼 밝고 열정이 넘쳐요. 솔직하고 표현을 잘해서 어디서든 분위기를 띄우는 사람이에요.',['열정','솔직함','표현력','낙천']],
+  ['따뜻한 촛불 🕯️','어둠을 밝히는 촛불처럼 따뜻하고 섬세해요. 다른 사람의 마음을 잘 알아채고, 조용히 깊은 정을 나누는 사람이에요.',['배려','섬세함','집중력','따뜻함']],
+  ['든든한 산 ⛰️','큰 산처럼 묵직하고 믿음직해요. 쉽게 흔들리지 않고 많은 것을 품어 주어서, 주변 사람들이 기대고 싶어 해요.',['신뢰','포용력','안정감','책임감']],
+  ['기름진 땅 🌾','곡식을 키우는 땅처럼 실속 있고 꼼꼼해요. 사람과 일을 정성껏 돌보며 차근차근 결실을 만들어 내요.',['꼼꼼함','실속','돌봄','성실']],
+  ['단단한 바위 🪨','단단한 쇠와 바위처럼 결단력이 있고 의리가 강해요. 옳다고 믿는 일은 끝까지 해내는 강한 사람이에요.',['결단력','의리','강직함','실행력']],
+  ['빛나는 보석 💎','잘 다듬어진 보석처럼 예리하고 깔끔해요. 감각이 뛰어나고 완성도를 중요하게 여겨서 디테일에 강해요.',['예리함','감각','깔끔함','자존감']],
+  ['넓은 바다 🌊','넓은 바다처럼 지혜롭고 마음이 커요. 생각의 폭이 넓고 자유로우며, 새로운 것을 받아들이는 힘이 있어요.',['지혜','포용','자유로움','통찰']],
+  ['맑은 이슬 💧','촉촉한 이슬비처럼 차분하고 직관이 뛰어나요. 감수성이 풍부하고, 조용하지만 깊이 있게 세상을 바라봐요.',['직관','감성','차분함','상상력']],
+];
+const LUCK = [
+  { color:'초록', dir:'동쪽', num:'3, 8', tip:'숲길 산책이나 화분 가꾸기로 나무 기운을 채워 보세요.' },
+  { color:'빨강', dir:'남쪽', num:'2, 7', tip:'햇볕을 쬐며 걷거나 밝은 색 옷으로 불 기운을 더해 보세요.' },
+  { color:'노랑', dir:'가운데', num:'5, 10', tip:'규칙적인 식사와 흙을 밟는 시간이 흙 기운을 채워 줘요.' },
+  { color:'흰색', dir:'서쪽', num:'4, 9', tip:'주변 정리정돈과 깔끔한 마무리가 쇠 기운을 키워 줘요.' },
+  { color:'파랑', dir:'북쪽', num:'1, 6', tip:'물을 자주 마시고 충분히 쉬면서 물 기운을 채워 보세요.' },
+];
+const TODAY = {
+  '비견': [3,'나와 같은 기운이 들어오는 날이에요. 동료와 힘을 합치면 일이 술술 풀려요. 다만 고집은 조금 내려놓으세요.'],
+  '겁재': [3,'경쟁심이 생기는 날이에요. 지출이 늘 수 있으니 충동구매는 조심하고, 함께하는 일에 집중해 보세요.'],
+  '식신': [5,'표현력과 아이디어가 빛나는 날! 맛있는 걸 먹고 즐겁게 일하면 좋은 결과가 따라와요.'],
+  '상관': [4,'재치와 말솜씨가 살아나는 날이에요. 새로운 시도에 좋지만, 말이 앞서지 않도록 한 번 더 생각해요.'],
+  '편재': [4,'뜻밖의 기회나 재물 운이 있는 날이에요. 활동적으로 움직일수록 좋은 일이 생겨요.'],
+  '정재': [5,'차곡차곡 쌓이는 안정적인 재물 운! 계획한 일을 꼼꼼히 해내면 확실한 보상이 있어요.'],
+  '편관': [3,'부담이 조금 느껴질 수 있는 날이에요. 무리하지 말고 하나씩 해결하면 오히려 실력을 인정받아요.'],
+  '정관': [5,'신뢰와 인정을 받는 날이에요. 맡은 일을 성실히 하면 칭찬이나 좋은 평가가 따라와요.'],
+  '편인': [4,'직감과 영감이 좋은 날이에요. 혼자만의 시간에 좋은 아이디어가 떠올라요. 메모해 두세요!'],
+  '정인': [5,'도움과 배움의 기운이 있는 날! 윗사람이나 주변의 도움을 받고, 공부한 것이 쏙쏙 들어와요.'],
+};
+
+/* ---------- 천문 계산 ---------- */
+const rad = x => x * Math.PI / 180;
+function sunLongitude(ms) { // UTC 밀리초 → 태양 겉보기 황경(도)
+  const T = (ms / 86400000 + 2440587.5 - 2451545) / 36525;
+  const L0 = 280.46646 + 36000.76983 * T + 0.0003032 * T * T;
+  const M = 357.52911 + 35999.05029 * T - 0.0001537 * T * T;
+  const C = (1.914602 - 0.004817 * T - 0.000014 * T * T) * Math.sin(rad(M))
+    + (0.019993 - 0.000101 * T) * Math.sin(rad(2 * M)) + 0.000289 * Math.sin(rad(3 * M));
+  const om = 125.04 - 1934.136 * T;
+  return (((L0 + C - 0.00569 - 0.00478 * Math.sin(rad(om))) % 360) + 360) % 360;
+}
+// 한국 표준시 오프셋(시간) — 1954~1961년 UTC+8:30, 1987·1988년 서머타임 반영
+function krOffset(y, m, d) {
+  const t = Date.UTC(y, m - 1, d);
+  if (t >= Date.UTC(1954,2,21) && t < Date.UTC(1961,7,10)) return 8.5;
+  if ((t >= Date.UTC(1987,4,10) && t < Date.UTC(1987,9,11)) || (t >= Date.UTC(1988,4,8) && t < Date.UTC(1988,9,9))) return 10;
+  return 9;
+}
+const jdnOf = (y, m, d) => Math.floor(Date.UTC(y, m - 1, d) / 86400000) + 2440588;
+const dayGZ = (y, m, d) => ((jdnOf(y, m, d) + 49) % 60 + 60) % 60;
+
+function lunarToSolar(ly, lm, ld, leap) {
+  let fmt;
+  for (const cal of ['dangi', 'chinese']) {
+    try {
+      const f = new Intl.DateTimeFormat('en-US-u-ca-' + cal, { timeZone:'UTC', year:'numeric', month:'numeric', day:'numeric' });
+      if (f.resolvedOptions().calendar === cal) { fmt = f; break; }
+    } catch (e) {}
+  }
+  if (!fmt) return null;
+  const start = Date.UTC(ly, 0, 15);
+  for (let i = 0; i < 400; i++) {
+    const t = start + i * 86400000, p = {};
+    fmt.formatToParts(new Date(t)).forEach(x => p[x.type] = x.value);
+    const yy = parseInt(p.relatedYear || p.year), mm = parseInt(p.month), dd = parseInt(p.day);
+    const isLeap = /bis|leap/i.test(p.month || '');
+    if (yy === ly && mm === lm && dd === ld && isLeap === !!leap) {
+      const dt = new Date(t); return [dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate()];
+    }
+  }
+  return null;
+}
+
+function calcSaju(y, m, d, hh, mi, hasTime) {
+  if (!hasTime) { hh = 12; mi = 0; }
+  const off = krOffset(y, m, d);
+  const utc = Date.UTC(y, m - 1, d, hh, mi) - off * 3600000;
+  // 월주·년주: 절기(태양 황경) 기준
+  const L = sunLongitude(utc);
+  const mIdx = Math.floor((((L - 315) % 360) + 360) % 360 / 30); // 0=인월
+  let sy = y;
+  if (m <= 2 && mIdx >= 10) sy = y - 1;
+  const yS = ((sy - 4) % 10 + 10) % 10, yB = ((sy - 4) % 12 + 12) % 12;
+  const mS = (yS * 2 + 2 + mIdx) % 10, mB = (mIdx + 2) % 12;
+  // 일주·시주: 서울 태양시(동경 127°) 기준, 23시부터 다음 날
+  const solar = new Date(utc + (127 / 15) * 3600000);
+  let dy = solar.getUTCFullYear(), dm = solar.getUTCMonth() + 1, dd = solar.getUTCDate();
+  const sh = solar.getUTCHours(), smi = solar.getUTCMinutes();
+  let dIdx = dayGZ(dy, dm, dd);
+  if (hasTime && sh >= 23) dIdx = (dIdx + 1) % 60;
+  const dS = dIdx % 10, dB = dIdx % 12;
+  let hS = null, hB = null;
+  if (hasTime) { hB = Math.floor((sh * 60 + smi + 60) / 120) % 12; hS = (dS * 2 + hB) % 10; }
+  return { yS, yB, mS, mB, dS, dB, hS, hB, solarHM: `${String(sh).padStart(2,'0')}:${String(smi).padStart(2,'0')}` };
+}
+
+function tenGod(dm, s, yinyang) {
+  const diff = ((stemEl(s) - stemEl(dm)) % 5 + 5) % 5;
+  const same = (dm % 2) === yinyang;
+  return [['비견','겁재'],['식신','상관'],['편재','정재'],['편관','정관'],['편인','정인']][diff][same ? 0 : 1];
+}
+
+/* ---------- 입력 화면 ---------- */
+const $ = id => document.getElementById(id);
+let cal = 'solar';
+const thisYear = new Date().getFullYear();
+for (let y = thisYear; y >= 1930; y--) $('y').add(new Option(y + '년', y));
+for (let m = 1; m <= 12; m++) $('m').add(new Option(m + '월', m));
+function fillDays() {
+  const cur = +$('d').value || 1;
+  const max = cal === 'lunar' ? 30 : new Date(+$('y').value, +$('m').value, 0).getDate();
+  $('d').innerHTML = '';
+  for (let d = 1; d <= max; d++) $('d').add(new Option(d + '일', d));
+  $('d').value = Math.min(cur, max);
+}
+$('y').value = 1990; fillDays();
+$('y').onchange = $('m').onchange = fillDays;
+document.querySelectorAll('#calSeg button').forEach(b => b.onclick = () => {
+  cal = b.dataset.v;
+  document.querySelectorAll('#calSeg button').forEach(x => x.classList.toggle('on', x === b));
+  $('leapWrap').style.display = cal === 'lunar' ? 'flex' : 'none';
+  fillDays();
+});
+$('noTime').onchange = () => { $('time').disabled = $('noTime').checked; };
+
+try {
+  const s = JSON.parse(localStorage.getItem('saju-last-v1'));
+  if (s) {
+    $('name').value = s.name || ''; $('y').value = s.y; $('m').value = s.m;
+    if (s.cal === 'lunar') document.querySelector('#calSeg [data-v=lunar]').click();
+    fillDays(); $('d').value = s.d; $('leap').checked = !!s.leap;
+    $('time').value = s.time || '12:00'; $('noTime').checked = !!s.noTime; $('time').disabled = !!s.noTime;
+  }
+} catch (e) {}
+
+/* ---------- 결과 화면 ---------- */
+function gzBox(s, b, label, ssTxt, isMe) {
+  if (s === null) return `<div class="pil"><div class="h">${label}</div><div class="ss"></div>
+    <div class="gz none"><b>?</b><span>모름</span></div><div class="gz none"><b>?</b><span>모름</span></div><div class="ss"></div></div>`;
+  return `<div class="pil"><div class="h">${label}</div><div class="ss">${ssTxt[0]}</div>
+    <div class="gz el-${EL[stemEl(s)]} ${isMe ? 'me' : ''}"><b>${STEM_H[s]}</b><span>${STEM[s]} · ${EL[stemEl(s)]}</span></div>
+    <div class="gz el-${EL[BR_EL[b]]}"><b>${BR_H[b]}</b><span>${BR[b]} · ${EL[BR_EL[b]]}</span></div>
+    <div class="ss">${ssTxt[1]}</div></div>`;
+}
+
+$('go').onclick = () => {
+  $('err').textContent = '';
+  let y = +$('y').value, m = +$('m').value, d = +$('d').value;
+  const noTime = $('noTime').checked;
+  const [hh, mi] = ($('time').value || '12:00').split(':').map(Number);
+  const name = $('name').value.trim();
+  let lunarTxt = '';
+  if (cal === 'lunar') {
+    const r = lunarToSolar(y, m, d, $('leap').checked);
+    if (!r) { $('err').textContent = '해당 음력 날짜가 없어요. 날짜나 윤달 여부를 확인해 주세요.'; return; }
+    lunarTxt = ` (음력 ${y}.${m}.${d}${$('leap').checked ? ' 윤달' : ''})`;
+    [y, m, d] = r;
+  }
+  try { localStorage.setItem('saju-last-v1', JSON.stringify({ name, cal, y: +$('y').value, m: +$('m').value, d: +$('d').value,
+    leap: $('leap').checked, time: $('time').value, noTime })); } catch (e) {}
+
+  const S = calcSaju(y, m, d, hh, mi, !noTime);
+  const dm = S.dS;
+  const HID = [9,5,0,1,4,2,3,5,6,7,4,8]; // 지지 본기(정기)
+  const ss = (s, b) => s === null ? ['', ''] : [tenGod(dm, s, s % 2), tenGod(dm, HID[b], HID[b] % 2)];
+
+  $('rTitle').textContent = `${name ? name + '님' : '나'}의 사주팔자`;
+  $('rSub').textContent = `양력 ${y}년 ${m}월 ${d}일${lunarTxt} · ` +
+    (noTime ? '시각 모름' : `${String(hh).padStart(2,'0')}:${String(mi).padStart(2,'0')} 출생`) +
+    ` · ${ANIMAL[S.yB]}띠`;
+  const dss = ss(S.dS, S.dB); dss[0] = '나(일간)';
+  $('pillars').innerHTML =
+    gzBox(S.hS, S.hB, '시주', ss(S.hS, S.hB)) +
+    gzBox(S.dS, S.dB, '일주', dss, true) +
+    gzBox(S.mS, S.mB, '월주', ss(S.mS, S.mB)) +
+    gzBox(S.yS, S.yB, '년주', ss(S.yS, S.yB));
+
+  const info = DM[dm];
+  $('dmTitle').textContent = `🌟 나는 ${STEM[dm]}${EL[stemEl(dm)]}(${STEM_H[dm]}${EL_HAN[stemEl(dm)]}), ${info[0]}`;
+  $('dmText').textContent = info[1];
+  $('dmTags').innerHTML = info[2].map(t => `<span class="tag">#${t}</span>`).join('');
+
+  const cnt = [0,0,0,0,0];
+  [S.yS, S.mS, S.dS, S.hS].forEach(s => s !== null && cnt[stemEl(s)]++);
+  [S.yB, S.mB, S.dB, S.hB].forEach(b => b !== null && cnt[BR_EL[b]]++);
+  const total = cnt.reduce((a, b) => a + b, 0);
+  $('bars').innerHTML = cnt.map((c, i) => `<div class="b"><span class="n" style="color:${EL_COLOR[i]}">${EL[i]}${EL_HAN[i]}</span>
+    <div class="track"><div class="fill" style="width:0;background:${EL_COLOR[i]}" data-w="${c / total * 100}"></div></div><span class="c">${c}</span></div>`).join('');
+  setTimeout(() => document.querySelectorAll('.fill').forEach(f => f.style.width = f.dataset.w + '%'), 50);
+  const minC = Math.min(...cnt), maxC = Math.max(...cnt);
+  const weak = cnt.indexOf(minC), strong = cnt.indexOf(maxC);
+  const missing = cnt.map((c, i) => c === 0 ? EL[i] : null).filter(Boolean);
+  $('ohText').innerHTML = (missing.length
+    ? `<b>${missing.join('·')}</b> 기운이 없어요. ` : `<b>${EL[weak]}</b> 기운이 가장 약해요. `) +
+    `가장 강한 기운은 <b>${EL[strong]}</b>이에요. 부족한 <b>${EL[weak]}</b> 기운을 채우면 균형이 좋아져요. ${LUCK[weak].tip}`;
+  $('lucky').innerHTML = `<div>행운의 색<b>${LUCK[weak].color}</b></div><div>행운의 방향<b>${LUCK[weak].dir}</b></div><div>행운의 숫자<b>${LUCK[weak].num}</b></div>`;
+
+  const now = new Date();
+  const tIdx = dayGZ(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  const tS = tIdx % 10, tB = tIdx % 12;
+  const god = tenGod(dm, tS, tS % 2);
+  $('todayDate').textContent = `${now.getMonth() + 1}월 ${now.getDate()}일 ${STEM[tS]}${BR[tB]}일`;
+  $('tStars').textContent = '★'.repeat(TODAY[god][0]) + '☆'.repeat(5 - TODAY[god][0]);
+  $('tText').innerHTML = `오늘은 나에게 <b>${god}</b>의 날. ${TODAY[god][1]}`;
+
+  $('form').style.display = 'none';
+  $('result').style.display = 'block';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+$('again').onclick = () => { $('result').style.display = 'none'; $('form').style.display = 'block'; window.scrollTo({ top: 0 }); };
+</script>
+</body>
+</html>
