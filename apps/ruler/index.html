@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#fbd34d">
+<title>📏 줄자</title>
+<style>
+  :root { --bg: #fffbe8; --ink: #1d1d1f; --sub: #6b6b70; --line: #e23d3d; --btn: #1d1d1f; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; touch-action: none;
+    user-select: none; -webkit-user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  .panel { position: fixed; right: 12px; top: 50%; transform: translateY(-50%); width: 46%; max-width: 230px;
+    display: flex; flex-direction: column; gap: 10px; align-items: stretch; pointer-events: none; }
+  .panel > * { pointer-events: auto; }
+  .read { background: #fff; border-radius: 16px; padding: 14px 12px; text-align: center;
+    box-shadow: 0 4px 16px rgba(0,0,0,.08); }
+  .read .v { font-size: 38px; font-weight: 800; letter-spacing: -1px; color: var(--line); line-height: 1.1; }
+  .read .s { font-size: 13px; color: var(--sub); margin-top: 4px; }
+  button { font: inherit; border: 0; border-radius: 12px; padding: 12px 8px; font-size: 15px; font-weight: 700;
+    background: var(--btn); color: #fff; cursor: pointer; }
+  button.light { background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .row { display: flex; gap: 8px; }
+  .row button { flex: 1; }
+  .tip { font-size: 12px; color: var(--sub); text-align: center; line-height: 1.5; }
+  .home { position: fixed; right: 12px; top: 12px; font-size: 13px; color: var(--sub); text-decoration: none;
+    background: #fff; padding: 6px 10px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+
+  /* 보정 화면 */
+  .cal { position: fixed; inset: 0; background: var(--bg); display: none; flex-direction: column; align-items: center;
+    justify-content: center; padding: 20px 16px; gap: 16px; z-index: 10; touch-action: auto; }
+  .cal.on { display: flex; }
+  .cal h2 { margin: 0; font-size: 20px; }
+  .cal p { margin: 0; font-size: 14px; color: var(--sub); text-align: center; line-height: 1.6; }
+  .card { border: 3px dashed var(--line); border-radius: 10px; background: rgba(226,61,61,.06);
+    display: flex; align-items: center; justify-content: center; color: var(--line); font-weight: 700; font-size: 13px; }
+  .cal input[type=range] { width: 100%; max-width: 360px; }
+  .cal .row { width: 100%; max-width: 360px; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<a class="home" href="../../">← 앱 목록</a>
+
+<div class="panel">
+  <div class="read">
+    <div class="v" id="val">0.0</div>
+    <div class="s" id="unitLabel">센티미터 (cm)</div>
+  </div>
+  <div class="row">
+    <button class="light" id="btnCm">cm</button>
+    <button class="light" id="btnIn">inch</button>
+  </div>
+  <button id="btnCal">📐 길이 맞추기</button>
+  <div class="tip">물건 끝을 화면 <b>맨 위(0)</b>에 맞추고<br>빨간 선을 끌어 길이를 재세요</div>
+</div>
+
+<div class="cal" id="cal">
+  <h2>📐 길이 맞추기</h2>
+  <p>휴대폰마다 화면 크기가 달라서 한 번 맞춰야 정확해요.<br>
+     <b>신용카드·체크카드·교통카드</b>를 아래 빨간 칸 위에 <b>세로로</b> 올리고<br>막대를 움직여 칸 너비를 <b>카드 짧은 쪽 길이</b>와 똑같이 맞추세요.</p>
+  <div class="card" id="card">카드를 여기에</div>
+  <input type="range" id="slider" min="2" max="12" step="0.01">
+  <div class="row">
+    <button class="light" id="minus">− 조금</button>
+    <button class="light" id="plus">+ 조금</button>
+  </div>
+  <div class="row">
+    <button class="light" id="reset">처음값</button>
+    <button id="done">완료</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  const CARD_MM = 85.6, CARD_H_MM = 53.98;
+  const isTouch = matchMedia('(pointer: coarse)').matches;
+  const DEFAULT_PXMM = isTouch ? 6.3 : 96 / 25.4;
+  const load = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+  let pxmm = parseFloat(load('ruler.pxmm', DEFAULT_PXMM)) || DEFAULT_PXMM;
+  let unit = load('ruler.unit', 'cm');
+  let markY = null;           // 측정선 위치 (CSS px)
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  let W = 0, H = 0;
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (markY === null) markY = Math.min(H * 0.6, pxmm * 100);
+    markY = Math.min(markY, H - 1);
+    draw();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    // 자 몸통
+    const rw = Math.min(110, W * 0.36);
+    ctx.fillStyle = '#fbd34d';
+    ctx.fillRect(0, 0, rw, H);
+    ctx.fillStyle = '#e8bd2c';
+    ctx.fillRect(rw - 3, 0, 3, H);
+
+    ctx.strokeStyle = '#1d1d1f';
+    ctx.fillStyle = '#1d1d1f';
+    ctx.lineWidth = 1;
+    ctx.textBaseline = 'middle';
+
+    if (unit === 'cm') {
+      const total = H / pxmm;
+      for (let mm = 0; mm <= total; mm++) {
+        const y = Math.round(mm * pxmm) + 0.5;
+        let len = rw * 0.18;
+        if (mm % 10 === 0) len = rw * 0.5; else if (mm % 5 === 0) len = rw * 0.32;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(len, y); ctx.stroke();
+        if (mm % 10 === 0 && mm > 0) {
+          ctx.font = 'bold 18px -apple-system, sans-serif';
+          ctx.fillText(String(mm / 10), len + 6, y);
+        }
+      }
+    } else {
+      const pxin = pxmm * 25.4, total = H / pxin * 16;
+      for (let s = 0; s <= total; s++) {
+        const y = Math.round(s * pxin / 16) + 0.5;
+        let len = rw * 0.14;
+        if (s % 16 === 0) len = rw * 0.5; else if (s % 8 === 0) len = rw * 0.36;
+        else if (s % 4 === 0) len = rw * 0.27; else if (s % 2 === 0) len = rw * 0.2;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(len, y); ctx.stroke();
+        if (s % 16 === 0 && s > 0) {
+          ctx.font = 'bold 18px -apple-system, sans-serif';
+          ctx.fillText(String(s / 16), len + 6, y);
+        }
+      }
+    }
+
+    // 0 표시
+    ctx.font = 'bold 12px -apple-system, sans-serif';
+    ctx.fillText('0', rw * 0.5 + 6, 9);
+
+    // 측정 영역 + 측정선
+    ctx.fillStyle = 'rgba(226,61,61,0.10)';
+    ctx.fillRect(0, 0, W, markY);
+    ctx.strokeStyle = '#e23d3d'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, markY); ctx.lineTo(W, markY); ctx.stroke();
+    // 손잡이
+    ctx.fillStyle = '#e23d3d';
+    ctx.beginPath(); ctx.arc(rw + 26, markY, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('⇕', rw + 26, markY + 1);
+    ctx.textAlign = 'left';
+
+    updateReading();
+  }
+
+  function updateReading() {
+    const mm = markY / pxmm;
+    const v = document.getElementById('val'), l = document.getElementById('unitLabel');
+    if (unit === 'cm') { v.textContent = (mm / 10).toFixed(1); l.textContent = '센티미터 (' + mm.toFixed(0) + ' mm)'; }
+    else { v.textContent = (mm / 25.4).toFixed(2); l.textContent = '인치 (inch)'; }
+    document.getElementById('btnCm').style.background = unit === 'cm' ? '#fbd34d' : '#fff';
+    document.getElementById('btnIn').style.background = unit === 'in' ? '#fbd34d' : '#fff';
+  }
+
+  // 측정선 끌기 (화면 어디를 눌러도 이동)
+  let dragging = false;
+  function setFrom(e) {
+    const y = e.clientY;
+    markY = Math.max(0, Math.min(H - 1, y));
+    draw();
+  }
+  cv.addEventListener('pointerdown', e => { dragging = true; cv.setPointerCapture(e.pointerId); setFrom(e); });
+  cv.addEventListener('pointermove', e => { if (dragging) setFrom(e); });
+  cv.addEventListener('pointerup', () => { dragging = false; });
+  cv.addEventListener('pointercancel', () => { dragging = false; });
+
+  document.getElementById('btnCm').onclick = () => { unit = 'cm'; save('ruler.unit', unit); draw(); };
+  document.getElementById('btnIn').onclick = () => { unit = 'in'; save('ruler.unit', unit); draw(); };
+
+  // 보정
+  const cal = document.getElementById('cal'), card = document.getElementById('card'), slider = document.getElementById('slider');
+  // 카드 짧은 변(53.98mm)을 가로로 맞춘다 (휴대폰 폭에 들어가도록)
+  function showCard() {
+    card.style.width = (CARD_H_MM * pxmm) + 'px';
+    card.style.height = '120px';
+    slider.value = pxmm;
+  }
+  function setPx(v) { pxmm = Math.max(2, Math.min(12, v)); showCard(); }
+  slider.oninput = () => setPx(parseFloat(slider.value));
+  document.getElementById('minus').onclick = () => setPx(pxmm - 0.02);
+  document.getElementById('plus').onclick = () => setPx(pxmm + 0.02);
+  document.getElementById('reset').onclick = () => setPx(DEFAULT_PXMM);
+  document.getElementById('btnCal').onclick = () => { cal.classList.add('on'); showCard(); };
+  document.getElementById('done').onclick = () => {
+    save('ruler.pxmm', pxmm); save('ruler.calibrated', '1');
+    cal.classList.remove('on'); draw();
+  };
+
+  window.addEventListener('resize', resize);
+  resize();
+  if (load('ruler.calibrated', '') !== '1') { document.getElementById('btnCal').click(); }
+})();
+</script>
+</body>
+</html>
