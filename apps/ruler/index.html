@@ -11,7 +11,7 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
     font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; touch-action: none;
     user-select: none; -webkit-user-select: none; }
-  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  canvas { position: fixed; left: 0; top: 0; display: block; }
   .panel { position: fixed; right: 12px; top: 50%; transform: translateY(-50%); width: 46%; max-width: 230px;
     display: flex; flex-direction: column; gap: 10px; align-items: stretch; pointer-events: none; }
   .panel > * { pointer-events: auto; }
@@ -91,6 +91,7 @@
     const dpr = window.devicePixelRatio || 1;
     W = window.innerWidth; H = window.innerHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (markY === null) markY = Math.min(H * 0.6, pxmm * 100);
     markY = Math.min(markY, H - 1);
@@ -106,41 +107,40 @@
     ctx.fillStyle = '#e8bd2c';
     ctx.fillRect(rw - 3, 0, 3, H);
 
-    ctx.strokeStyle = '#1d1d1f';
-    ctx.fillStyle = '#1d1d1f';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#111';
+    ctx.fillStyle = '#111';
     ctx.textBaseline = 'middle';
+    ctx.lineCap = 'butt';
 
+    // 눈금: [작은 눈금 간격(px), 큰 눈금마다 개수, 중간 눈금마다 개수, 숫자 표시 함수]
+    const tick = (y, len, w) => { ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(len, y); ctx.stroke(); };
+    const label = (txt, x, y) => {
+      ctx.font = 'bold 20px -apple-system, "Apple SD Gothic Neo", sans-serif';
+      ctx.fillText(txt, x, Math.max(12, y));
+    };
     if (unit === 'cm') {
       const total = H / pxmm;
       for (let mm = 0; mm <= total; mm++) {
         const y = Math.round(mm * pxmm) + 0.5;
-        let len = rw * 0.18;
-        if (mm % 10 === 0) len = rw * 0.5; else if (mm % 5 === 0) len = rw * 0.32;
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(len, y); ctx.stroke();
-        if (mm % 10 === 0 && mm > 0) {
-          ctx.font = 'bold 18px -apple-system, sans-serif';
-          ctx.fillText(String(mm / 10), len + 6, y);
-        }
+        if (mm % 10 === 0) { tick(y, rw * 0.55, 2); label(mm / 10 + (mm === 0 ? '' : ''), rw * 0.55 + 6, y); }
+        else if (mm % 5 === 0) tick(y, rw * 0.38, 1.5);
+        else tick(y, rw * 0.22, 1);
       }
+      ctx.font = 'bold 12px -apple-system, sans-serif';
+      ctx.fillText('cm', rw - 28, H - 14);
     } else {
       const pxin = pxmm * 25.4, total = H / pxin * 16;
       for (let s = 0; s <= total; s++) {
         const y = Math.round(s * pxin / 16) + 0.5;
-        let len = rw * 0.14;
-        if (s % 16 === 0) len = rw * 0.5; else if (s % 8 === 0) len = rw * 0.36;
-        else if (s % 4 === 0) len = rw * 0.27; else if (s % 2 === 0) len = rw * 0.2;
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(len, y); ctx.stroke();
-        if (s % 16 === 0 && s > 0) {
-          ctx.font = 'bold 18px -apple-system, sans-serif';
-          ctx.fillText(String(s / 16), len + 6, y);
-        }
+        if (s % 16 === 0) { tick(y, rw * 0.55, 2); label(String(s / 16), rw * 0.55 + 6, y); }
+        else if (s % 8 === 0) tick(y, rw * 0.4, 1.5);
+        else if (s % 4 === 0) tick(y, rw * 0.3, 1);
+        else if (s % 2 === 0) tick(y, rw * 0.22, 1);
+        else tick(y, rw * 0.15, 1);
       }
+      ctx.font = 'bold 12px -apple-system, sans-serif';
+      ctx.fillText('inch', rw - 34, H - 14);
     }
-
-    // 0 표시
-    ctx.font = 'bold 12px -apple-system, sans-serif';
-    ctx.fillText('0', rw * 0.5 + 6, 9);
 
     // 측정 영역 + 측정선
     ctx.fillStyle = 'rgba(226,61,61,0.10)';
@@ -153,6 +153,13 @@
     ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('⇕', rw + 26, markY + 1);
     ctx.textAlign = 'left';
+    // 측정값 꼬리표
+    const mmNow = markY / pxmm;
+    const tag = unit === 'cm' ? (mmNow / 10).toFixed(1) + ' cm' : (mmNow / 25.4).toFixed(2) + ' in';
+    ctx.font = 'bold 16px -apple-system, sans-serif';
+    const ty = markY < 40 ? markY + 28 : markY - 26;
+    ctx.fillStyle = '#e23d3d';
+    ctx.fillText(tag, rw + 8, ty);
 
     updateReading();
   }
@@ -197,12 +204,14 @@
   document.getElementById('btnCal').onclick = () => { cal.classList.add('on'); showCard(); };
   document.getElementById('done').onclick = () => {
     save('ruler.pxmm', pxmm); save('ruler.calibrated', '1');
-    cal.classList.remove('on'); draw();
+    cal.classList.remove('on'); document.getElementById('btnCal').textContent = '📐 길이 맞추기'; draw();
   };
 
   window.addEventListener('resize', resize);
   resize();
-  if (load('ruler.calibrated', '') !== '1') { document.getElementById('btnCal').click(); }
+  if (load('ruler.calibrated', '') !== '1') {
+    document.getElementById('btnCal').textContent = '📐 길이 맞추기 (처음 한 번)';
+  }
 })();
 </script>
 </body>
