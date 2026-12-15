@@ -69,6 +69,7 @@
     </div>
     <div class="field"><label>퇴근 시각<small>직접 바꿔도 돼요</small></label><input type="time" id="end"></div>
     <button id="nowBtn">지금 출근했어요 (출근 시각 = 지금)</button>
+    <button id="iosBtn" style="display:none;background:#2a2e39">📲 아이폰 위젯에 적용</button>
   </div>
 
   <a href="widget.html" style="display:block;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;color:var(--text);text-decoration:none;font-weight:700">📱 홈 화면 위젯 만들기 (아이폰·삼성)</a>
@@ -158,6 +159,12 @@ function tick() {
   $('worked').textContent = Math.floor(wm/60) + ':' + pad(wm%60);
   document.title = leftSec > 0 && now >= startD ? `퇴근 ${$('left').textContent}` : '퇴근까지 남은 시간';
 }
+
+if (/iPhone|iPad|iPod/.test(navigator.userAgent)) $('iosBtn').style.display = 'block';
+$('iosBtn').onclick = () => {
+  location.href = 'scriptable:///run/' + encodeURIComponent('퇴근타이머') +
+    '?start=' + encodeURIComponent(s.start) + '&hours=' + encodeURIComponent(s.hours);
+};
 
 syncInputs(); tick(); setInterval(tick, 1000);
 </script>

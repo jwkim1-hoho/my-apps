@@ -64,7 +64,7 @@
       </ol>
       <button class="copy" id="copyIos">코드 복사</button>
       <pre id="iosCode"></pre>
-      <div class="note">위젯 숫자는 초 단위로 줄어들어요. 출근 시각이 바뀌면 이 페이지에서 시간을 고치고 코드를 다시 복사해 붙여넣으세요. 토·일요일에는 "주말"이라고 나와요.</div>
+      <div class="note">위젯 숫자는 초 단위로 줄어들어요. 출근 시각이 바뀌면 타이머 앱에서 시간을 고친 뒤 <b class="hl">📲 아이폰 위젯에 적용</b> 버튼을 누르세요(스크립트 이름이 꼭 <b class="hl">퇴근타이머</b>여야 해요). 토·일요일에는 "주말"이라고 나와요.</div>
     </div>
     <div class="card">
       <h2>② 홈 화면 아이콘 <span class="tag">설치 없이</span></h2>
@@ -125,11 +125,22 @@ const endHM = () => { const m = (toMin(s.start) + Math.round(s.hours*60)) % 1440
 
 function iosCode() {
   return `// ⏰ 퇴근까지 남은 시간 위젯 (Scriptable)
-// 아래 두 줄만 바꾸면 돼요
-const START = "${s.start}"; // 출근 시각
-const HOURS = ${s.hours};      // 근무 시간(점심 포함)
+// 처음 값 (앱의 "아이폰 위젯에 적용" 버튼으로 바꿀 수 있어요)
+let START = "${s.start}"; // 출근 시각
+let HOURS = ${s.hours};      // 근무 시간(점심 포함)
 
 const APP = "${APP_URL}";
+// 저장된 설정 읽기 / 앱에서 보낸 새 설정 저장
+const fm = FileManager.local();
+const CFG = fm.joinPath(fm.documentsDirectory(), "leave-timer.json");
+const BASE = START + "/" + HOURS; // 코드를 새로 붙여넣으면 코드 값이 우선
+try { if (fm.fileExists(CFG)) { const c = JSON.parse(fm.readString(CFG)); if (c.base === BASE) { START = c.start || START; HOURS = Number(c.hours) || HOURS; } } } catch (e) {}
+const q = args.queryParameters || {};
+const fromApp = !!q.start;
+if (fromApp) {
+  START = q.start; HOURS = Number(q.hours) || HOURS;
+  fm.writeString(CFG, JSON.stringify({ start: START, hours: HOURS, base: BASE }));
+}
 const now = new Date();
 const [h, m] = START.split(":").map(Number);
 const start = new Date(now); start.setHours(h, m, 0, 0);
@@ -204,7 +215,16 @@ if (weekend) {
 }
 
 if (config.runsInWidget) Script.setWidget(w);
-else await w.presentSmall();
+else {
+  if (fromApp) {
+    const a = new Alert();
+    a.title = "위젯에 적용했어요";
+    a.message = "출근 " + START + " · 근무 " + HOURS + "시간\\n홈 화면 위젯은 잠시 뒤에 바뀌어요.";
+    a.addAction("확인");
+    await a.present();
+  }
+  await w.presentSmall();
+}
 Script.complete();
 `;
 }
