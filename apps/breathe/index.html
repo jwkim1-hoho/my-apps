@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>숨쉬기 1분</title>
+<meta name="theme-color" content="#0e1622">
+<style>
+  :root { --bg:#0e1622; --card:#16212f; --line:#253244; --text:#eef3f8; --sub:#94a3b8; --a:#5eead4; --b:#60a5fa; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; }
+  body { margin:0; background:radial-gradient(circle at 50% 35%, #15263a 0%, var(--bg) 70%); color:var(--text);
+    font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+  .wrap { max-width:520px; margin:0 auto; padding:16px 16px 32px; min-height:100%; display:flex; flex-direction:column; }
+  .top { display:flex; justify-content:space-between; align-items:center; }
+  .back { color:var(--sub); font-size:13px; text-decoration:none; }
+  .today { color:var(--sub); font-size:13px; }
+  h1 { font-size:20px; margin:10px 0 4px; }
+  .stage { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:380px; position:relative; }
+  .ring { width:min(78vw,320px); height:min(78vw,320px); border-radius:50%; border:1px dashed #2b3b52;
+    display:flex; align-items:center; justify-content:center; position:relative; }
+  .circle { width:100%; height:100%; border-radius:50%; transform:scale(.45);
+    background:radial-gradient(circle at 35% 30%, #a7f3d0 0%, var(--a) 35%, var(--b) 100%);
+    box-shadow:0 0 60px rgba(94,234,212,.35), inset 0 0 40px rgba(255,255,255,.25); will-change:transform; }
+  .label { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; }
+  .phase { font-size:26px; font-weight:800; text-shadow:0 2px 10px rgba(0,0,0,.35); }
+  .count { font-size:44px; font-weight:800; font-variant-numeric:tabular-nums; text-shadow:0 2px 10px rgba(0,0,0,.35); }
+  .remain { margin-top:18px; color:var(--sub); font-size:15px; font-variant-numeric:tabular-nums; min-height:20px; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; }
+  .grp { margin-bottom:12px; }
+  .grp > span { display:block; color:var(--sub); font-size:12px; margin-bottom:6px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { flex:1; min-width:0; background:#0f1824; border:1px solid var(--line); color:var(--text); border-radius:10px; padding:10px 4px; font-size:14px; cursor:pointer; }
+  .chip small { display:block; color:var(--sub); font-size:11px; margin-top:2px; }
+  .chip.on { border-color:var(--a); background:#11302f; }
+  .opts { display:flex; gap:16px; font-size:14px; color:var(--sub); margin:4px 0 12px; }
+  .opts label { display:flex; align-items:center; gap:6px; }
+  .opts input { width:18px; height:18px; accent-color:var(--a); }
+  .go { width:100%; border:0; border-radius:14px; padding:16px; font-size:18px; font-weight:800; color:#06231f;
+    background:linear-gradient(90deg,var(--a),var(--b)); cursor:pointer; }
+  .go.stop { background:#2a3546; color:var(--text); }
+  .running .panel .grp, .running .opts { display:none; }
+  .done { text-align:center; font-size:15px; color:var(--a); min-height:20px; margin:8px 0; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="top"><a class="back" href="../../">← 내 앱 목록</a><span class="today" id="today"></span></div>
+  <h1>🫧 숨쉬기 1분</h1>
+
+  <div class="stage">
+    <div class="ring">
+      <div class="circle" id="circle"></div>
+      <div class="label"><div class="phase" id="phase">준비</div><div class="count" id="count"></div></div>
+    </div>
+    <div class="remain" id="remain">원이 커지면 들이쉬고, 작아지면 내쉬어요</div>
+  </div>
+
+  <div class="done" id="done"></div>
+
+  <div class="panel">
+    <div class="grp"><span>호흡 방법</span>
+      <div class="chips" id="patterns"></div></div>
+    <div class="grp"><span>시간</span>
+      <div class="chips" id="mins"></div></div>
+    <div class="opts">
+      <label><input type="checkbox" id="sound" checked>소리</label>
+      <label><input type="checkbox" id="vib" checked>진동</label>
+    </div>
+    <button class="go" id="go">시작하기</button>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const PATTERNS = [
+  { id:'calm',  name:'편안하게', desc:'4초 · 6초', steps:[['들이쉬기',4,1],['내쉬기',6,0]] },
+  { id:'box',   name:'박스 호흡', desc:'4·4·4·4', steps:[['들이쉬기',4,1],['멈추기',4,1],['내쉬기',4,0],['멈추기',4,0]] },
+  { id:'478',   name:'4-7-8', desc:'잠들기 전', steps:[['들이쉬기',4,1],['멈추기',7,1],['내쉬기',8,0]] },
+];
+const MINS = [1, 3, 5];
+const KEY = 'breathe.v1';
+let st = { pattern:'calm', min:1, sound:true, vib:true, log:{} };
+try { Object.assign(st, JSON.parse(localStorage.getItem(KEY)) || {}); } catch(e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e) {} };
+const dayKey = d => d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
+
+function chips(el, items, cur, onPick) {
+  el.innerHTML = '';
+  items.forEach(it => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (it.v === cur ? ' on' : '');
+    b.innerHTML = it.html; b.onclick = () => onPick(it.v); el.appendChild(b);
+  });
+}
+function renderOpts() {
+  chips($('patterns'), PATTERNS.map(p => ({ v:p.id, html:`${p.name}<small>${p.desc}</small>` })), st.pattern, v => { st.pattern = v; save(); renderOpts(); });
+  chips($('mins'), MINS.map(m => ({ v:m, html:`${m}분` })), st.min, v => { st.min = v; save(); renderOpts(); });
+  $('sound').checked = st.sound; $('vib').checked = st.vib;
+  const t = st.log[dayKey(new Date())] || 0;
+  $('today').textContent = t ? `오늘 ${t}번 쉬었어요` : '';
+}
+$('sound').onchange = e => { st.sound = e.target.checked; save(); };
+$('vib').onchange = e => { st.vib = e.target.checked; save(); };
+
+// 부드러운 소리 (Web Audio)
+let ac;
+function tone(up) {
+  if (!st.sound) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.type = 'sine'; o.frequency.setValueAtTime(up ? 396 : 264, t);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.12, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 1);
+  } catch(e) {}
+}
+const buzz = ms => { if (st.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch(e) {} };
+
+const MIN_S = .45, MAX_S = 1;
+const ease = x => 0.5 - Math.cos(Math.PI * x) / 2;
+let running = false, raf, t0, total, lastIdx = -1, wakeLock;
+
+function setScale(s) { $('circle').style.transform = `scale(${s})`; }
+
+function start() {
+  const p = PATTERNS.find(p => p.id === st.pattern);
+  const cycle = p.steps.reduce((a, s) => a + s[1], 0);
+  // 정한 시간에 가장 가까운 횟수만큼, 호흡이 끝나는 지점에서 마무리
+  const cycles = Math.max(1, Math.round(st.min * 60 / cycle));
+  total = cycles * cycle;
+  running = true; lastIdx = -1; t0 = performance.now();
+  $('app').classList.add('running'); $('go').textContent = '그만하기'; $('go').classList.add('stop'); $('done').textContent = '';
+  try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => wakeLock = l).catch(() => {}); } catch(e) {}
+  if (ac && ac.state === 'suspended') ac.resume();
+  const loop = now => {
+    if (!running) return;
+    const el = (now - t0) / 1000;
+    if (el >= total) return finish(true);
+    let t = el % cycle, i = 0, prevBig = 0;
+    // 이전 단계 끝 크기 계산
+    let big = p.steps[p.steps.length - 1][2];
+    while (t >= p.steps[i][1]) { t -= p.steps[i][1]; big = p.steps[i][2]; i++; }
+    const [name, dur, toBig] = p.steps[i];
+    const from = big ? MAX_S : MIN_S, to = toBig ? MAX_S : MIN_S;
+    setScale(from + (to - from) * ease(t / dur));
+    const key = Math.floor(el / cycle) * 10 + i;
+    if (key !== lastIdx) { lastIdx = key; $('phase').textContent = name; if (name !== '멈추기') { tone(toBig); buzz(name === '들이쉬기' ? 40 : [20, 60, 20]); } }
+    $('count').textContent = Math.ceil(dur - t);
+    const left = Math.ceil(total - el);
+    $('remain').textContent = `남은 시간 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    raf = requestAnimationFrame(loop);
+  };
+  raf = requestAnimationFrame(loop);
+}
+
+function finish(completed) {
+  running = false; cancelAnimationFrame(raf);
+  try { wakeLock && wakeLock.release(); } catch(e) {} wakeLock = null;
+  $('app').classList.remove('running'); $('go').textContent = '다시 하기'; $('go').classList.remove('stop');
+  $('circle').style.transition = 'transform 1.2s ease'; setScale(MIN_S); setTimeout(() => $('circle').style.transition = '', 1300);
+  $('phase').textContent = completed ? '잘했어요' : '준비'; $('count').textContent = completed ? '🌿' : '';
+  $('remain').textContent = '원이 커지면 들이쉬고, 작아지면 내쉬어요';
+  if (completed) {
+    const k = dayKey(new Date()); st.log[k] = (st.log[k] || 0) + 1; save();
+    $('done').textContent = '몸과 마음이 조금 가벼워졌길 바라요 🙂';
+    tone(true); buzz([60, 80, 60]);
+  }
+  renderOpts();
+}
+
+$('go').onclick = () => {
+  if (running) return finish(false);
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch(e) {}
+  start();
+};
+renderOpts();
+</script>
+</body>
+</html>
