@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>퇴근까지 남은 시간</title>
+<style>
+  :root { --bg:#111318; --card:#1b1e26; --line:#2a2e39; --text:#eef0f4; --sub:#9aa1b1; --accent:#4f8cff; --good:#34c38f; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+  .wrap { max-width:520px; margin:0 auto; padding:20px 16px 40px; }
+  h1 { font-size:20px; margin:0 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px 16px; margin-bottom:14px; }
+  .label { color:var(--sub); font-size:14px; text-align:center; }
+  .big { font-size:56px; font-weight:800; text-align:center; letter-spacing:1px; font-variant-numeric:tabular-nums; margin:6px 0 4px; }
+  .msg { text-align:center; font-size:16px; min-height:22px; }
+  .bar { height:16px; background:#0c0e12; border-radius:10px; overflow:hidden; margin:18px 0 8px; border:1px solid var(--line); }
+  .fill { height:100%; width:0; background:linear-gradient(90deg,var(--accent),var(--good)); transition:width .5s; }
+  .row { display:flex; justify-content:space-between; color:var(--sub); font-size:13px; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .stat { background:#0f1116; border:1px solid var(--line); border-radius:12px; padding:12px; text-align:center; }
+  .stat b { display:block; font-size:20px; font-variant-numeric:tabular-nums; }
+  .stat span { color:var(--sub); font-size:12px; }
+  .field { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); gap:12px; }
+  .field:last-child { border-bottom:0; }
+  .field label { font-size:15px; }
+  .field small { display:block; color:var(--sub); font-size:12px; }
+  input[type=time], select { background:#0f1116; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px; font-size:16px; min-width:120px; }
+  button { width:100%; background:var(--accent); color:#fff; border:0; border-radius:12px; padding:14px; font-size:16px; font-weight:700; margin-top:12px; cursor:pointer; }
+  button:active { transform:scale(.98); }
+  .done .big { color:var(--good); }
+  .back { display:inline-block; color:var(--sub); font-size:13px; margin-bottom:10px; text-decoration:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../../">← 내 앱 목록</a>
+  <h1>⏰ 퇴근까지 남은 시간</h1>
+
+  <div class="card" id="main">
+    <div class="label" id="label">퇴근까지</div>
+    <div class="big" id="left">--:--:--</div>
+    <div class="msg" id="msg"></div>
+    <div class="bar"><div class="fill" id="fill"></div></div>
+    <div class="row"><span id="startTxt">출근 09:00</span><span id="pctTxt">0%</span><span id="endTxt">퇴근 18:00</span></div>
+  </div>
+
+  <div class="card stats">
+    <div class="stat"><b id="worked">0:00</b><span>오늘 일한 시간</span></div>
+    <div class="stat"><b id="endAt">18:00</b><span>퇴근 시각</span></div>
+  </div>
+
+  <div class="card">
+    <div class="field"><label>출근 시각</label><input type="time" id="start"></div>
+    <div class="field"><label>근무 시간<small>점심시간 포함</small></label>
+      <select id="hours">
+        <option value="4">4시간</option><option value="5">5시간</option><option value="6">6시간</option>
+        <option value="7">7시간</option><option value="8">8시간</option><option value="9">9시간</option>
+        <option value="10">10시간</option><option value="11">11시간</option><option value="12">12시간</option>
+      </select>
+    </div>
+    <div class="field"><label>퇴근 시각<small>직접 바꿔도 돼요</small></label><input type="time" id="end"></div>
+    <button id="nowBtn">지금 출근했어요 (출근 시각 = 지금)</button>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'leaveTimer.v1';
+let s = { start:'09:00', hours:9 };
+try { Object.assign(s, JSON.parse(localStorage.getItem(KEY)) || {}); } catch(e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch(e) {} };
+
+const toMin = t => { const [h,m] = t.split(':').map(Number); return h*60+m; };
+const toTime = m => { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m/60)).padStart(2,'0') + ':' + String(m%60).padStart(2,'0'); };
+const endMin = () => toMin(s.start) + s.hours*60;
+
+function syncInputs() {
+  $('start').value = s.start;
+  $('hours').value = String(Math.round(s.hours)) ;
+  if ($('hours').value !== String(s.hours)) {
+    // 직접 입력한 퇴근 시각으로 근무시간이 정수가 아닐 때
+    let o = [...$('hours').options].find(o => o.dataset.custom);
+    if (!o) { o = document.createElement('option'); o.dataset.custom = 1; $('hours').appendChild(o); }
+    o.value = String(s.hours); o.textContent = Math.floor(s.hours) + '시간 ' + Math.round((s.hours%1)*60) + '분';
+    $('hours').value = String(s.hours);
+  }
+  $('end').value = toTime(endMin());
+}
+
+$('start').onchange = e => { if (e.target.value) { s.start = e.target.value; save(); syncInputs(); tick(); } };
+$('hours').onchange = e => { s.hours = Number(e.target.value); save(); syncInputs(); tick(); };
+$('end').onchange = e => {
+  if (!e.target.value) return;
+  let diff = toMin(e.target.value) - toMin(s.start);
+  if (diff <= 0) diff += 1440;
+  s.hours = Math.round(diff) / 60; save(); syncInputs(); tick();
+};
+$('nowBtn').onclick = () => { const d = new Date(); s.start = toTime(d.getHours()*60 + d.getMinutes()); save(); syncInputs(); tick(); };
+
+const pad = n => String(n).padStart(2,'0');
+function message(pct, leftSec) {
+  if (leftSec <= 0) return '🎉 퇴근 시간이에요! 오늘도 고생 많았어요';
+  if (leftSec <= 600) return '🏃 곧 퇴근! 짐 챙기세요';
+  if (leftSec <= 3600) return '🔥 한 시간도 안 남았어요';
+  if (pct >= 75) return '💪 거의 다 왔어요';
+  if (pct >= 50) return '☕ 절반 넘었어요';
+  if (pct >= 25) return '🙂 순항 중';
+  if (pct > 0) return '🌱 오늘도 화이팅';
+  return '😴 아직 출근 전이에요';
+}
+
+function tick() {
+  const now = new Date();
+  const base = new Date(now); base.setHours(0,0,0,0);
+  let startD = new Date(base.getTime() + toMin(s.start)*60000);
+  // 야간 근무: 출근 시각이 지금보다 늦고 근무가 자정을 넘으면 어제 출근으로 계산
+  if (startD > now && startD.getTime() + s.hours*3600000 - 86400000 > now.getTime()) startD = new Date(startD.getTime() - 86400000);
+  const endD = new Date(startD.getTime() + s.hours*3600000);
+  const total = endD - startD;
+  const elapsed = Math.min(Math.max(now - startD, 0), total);
+  const leftSec = Math.ceil((endD - now) / 1000);
+  const pct = total ? elapsed / total * 100 : 0;
+
+  const main = $('main');
+  if (now < startD) {
+    const until = Math.ceil((startD - now)/1000);
+    $('label').textContent = '출근까지';
+    $('left').textContent = `${pad(Math.floor(until/3600))}:${pad(Math.floor(until%3600/60))}:${pad(until%60)}`;
+    main.classList.remove('done');
+  } else if (leftSec <= 0) {
+    $('label').textContent = '퇴근';
+    $('left').textContent = '00:00:00';
+    main.classList.add('done');
+  } else {
+    $('label').textContent = '퇴근까지';
+    $('left').textContent = `${pad(Math.floor(leftSec/3600))}:${pad(Math.floor(leftSec%3600/60))}:${pad(leftSec%60)}`;
+    main.classList.remove('done');
+  }
+  $('msg').textContent = message(pct, now < startD ? 1 : leftSec);
+  if (now < startD) $('msg').textContent = '😴 아직 출근 전이에요';
+  $('fill').style.width = pct.toFixed(1) + '%';
+  $('pctTxt').textContent = Math.floor(pct) + '%';
+  $('startTxt').textContent = '출근 ' + s.start;
+  $('endTxt').textContent = '퇴근 ' + toTime(endMin());
+  $('endAt').textContent = toTime(endMin());
+  const wm = Math.floor(elapsed/60000);
+  $('worked').textContent = Math.floor(wm/60) + ':' + pad(wm%60);
+  document.title = leftSec > 0 && now >= startD ? `퇴근 ${$('left').textContent}` : '퇴근까지 남은 시간';
+}
+
+syncInputs(); tick(); setInterval(tick, 1000);
+</script>
+</body>
+</html>
