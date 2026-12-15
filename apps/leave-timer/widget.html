@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>퇴근 타이머 위젯 만들기</title>
+<link rel="icon" href="icon-192.png">
+<style>
+  :root { --bg:#111318; --card:#1b1e26; --line:#2a2e39; --text:#eef0f4; --sub:#9aa1b1; --accent:#4f8cff; --good:#34c38f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; line-height:1.55; }
+  .wrap { max-width:560px; margin:0 auto; padding:20px 16px 48px; }
+  .back { display:inline-block; color:var(--sub); font-size:13px; margin-bottom:10px; text-decoration:none; }
+  h1 { font-size:20px; margin:0 0 6px; }
+  p.lead { color:var(--sub); font-size:14px; margin:0 0 16px; }
+  .tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px; }
+  .tab { background:var(--card); border:1px solid var(--line); color:var(--text); border-radius:12px; padding:14px; font-size:16px; font-weight:700; cursor:pointer; }
+  .tab.on { background:var(--accent); border-color:var(--accent); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:14px; }
+  .card h2 { font-size:16px; margin:0 0 8px; }
+  .card .tag { display:inline-block; font-size:11px; background:#0f1116; border:1px solid var(--line); color:var(--sub); border-radius:20px; padding:2px 8px; margin-left:6px; vertical-align:middle; font-weight:400; }
+  ol { margin:0; padding-left:20px; }
+  li { margin:6px 0; font-size:14px; }
+  b.hl { color:#8fb4ff; }
+  .field { display:flex; justify-content:space-between; align-items:center; padding:8px 0; gap:10px; }
+  input[type=time], select { background:#0f1116; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px; font-size:16px; }
+  pre { background:#0b0c10; border:1px solid var(--line); border-radius:10px; padding:12px; font-size:12px; overflow:auto; max-height:220px; white-space:pre; margin:10px 0 0; }
+  .formula { background:#0b0c10; border:1px solid var(--line); border-radius:10px; padding:12px; font-family:ui-monospace,Menlo,monospace; font-size:14px; word-break:break-all; margin-top:8px; }
+  button.copy { width:100%; background:var(--good); color:#fff; border:0; border-radius:12px; padding:13px; font-size:15px; font-weight:700; margin-top:10px; cursor:pointer; }
+  button.copy:active { transform:scale(.98); }
+  .note { color:var(--sub); font-size:12.5px; margin-top:8px; }
+  .hide { display:none; }
+  a { color:#8fb4ff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="./">← 퇴근 타이머로</a>
+  <h1>📱 홈 화면 위젯 만들기</h1>
+  <p class="lead">휴대폰 종류를 고르고 순서대로 따라 하세요. 아래 시간은 앱에 저장된 값으로 미리 채워져 있어요.</p>
+
+  <div class="card">
+    <div class="field"><label>출근 시각</label><input type="time" id="start"></div>
+    <div class="field"><label>근무 시간 (점심 포함)</label>
+      <select id="hours"></select></div>
+    <div class="field"><label>퇴근 시각</label><b id="endTxt">18:00</b></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab on" data-t="ios">🍎 아이폰</button>
+    <button class="tab" data-t="and">🤖 삼성 갤럭시</button>
+  </div>
+
+  <!-- 아이폰 -->
+  <div id="ios">
+    <div class="card">
+      <h2>① 진짜 위젯 <span class="tag">추천 · 무료 앱 Scriptable</span></h2>
+      <ol>
+        <li>앱스토어에서 <b class="hl">Scriptable</b> 앱을 설치해요. (무료)</li>
+        <li>아래 <b class="hl">코드 복사</b> 버튼을 눌러요.</li>
+        <li>Scriptable을 열고 오른쪽 위 <b class="hl">＋</b>를 눌러 빈 화면에 <b class="hl">붙여넣기</b> → 위쪽 제목을 <b class="hl">퇴근타이머</b>로 바꾸고 <b class="hl">Done</b>.</li>
+        <li>홈 화면 빈 곳을 길게 눌러 왼쪽 위 <b class="hl">편집 → 위젯 추가</b> → <b class="hl">Scriptable</b> → 작은 위젯 추가.</li>
+        <li>추가한 위젯을 길게 눌러 <b class="hl">위젯 편집</b> → Script에서 <b class="hl">퇴근타이머</b>를 골라요.</li>
+      </ol>
+      <button class="copy" id="copyIos">코드 복사</button>
+      <pre id="iosCode"></pre>
+      <div class="note">위젯 숫자는 초 단위로 줄어들어요. 출근 시각이 바뀌면 이 페이지에서 시간을 고치고 코드를 다시 복사해 붙여넣으세요. 토·일요일에는 "주말"이라고 나와요.</div>
+    </div>
+    <div class="card">
+      <h2>② 홈 화면 아이콘 <span class="tag">설치 없이</span></h2>
+      <ol>
+        <li><b class="hl">Safari</b>에서 <a href="./">퇴근 타이머</a>를 열어요.</li>
+        <li>아래쪽 <b class="hl">공유 버튼(□↑)</b> → <b class="hl">홈 화면에 추가</b>.</li>
+        <li>홈 화면 아이콘을 누르면 앱처럼 전체 화면으로 열려요.</li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- 삼성 -->
+  <div id="and" class="hide">
+    <div class="card">
+      <h2>① 진짜 위젯 <span class="tag">위젯 앱 KWGT</span></h2>
+      <ol>
+        <li>Play 스토어에서 <b class="hl">KWGT Kustom Widget Maker</b>를 설치해요.</li>
+        <li>홈 화면 빈 곳을 길게 눌러 <b class="hl">위젯</b> → <b class="hl">KWGT</b> → 원하는 크기(예: 2×1)를 홈 화면에 놓아요.</li>
+        <li>놓은 위젯을 눌러 KWGT 편집 화면이 열리면 <b class="hl">빈 위젯(Create)</b>을 골라요.</li>
+        <li>오른쪽 위 <b class="hl">＋</b> → <b class="hl">Text</b>를 추가하고, 그 Text를 눌러 <b class="hl">Text</b> 항목을 열어요.</li>
+        <li>입력칸 내용을 지우고 아래 <b class="hl">공식 복사</b>로 복사한 것을 붙여넣어요. 글자 크기(Size)는 취향대로 키워요.</li>
+        <li>오른쪽 위 <b class="hl">저장(💾)</b>을 누르면 홈 화면에 남은 시간이 보여요.</li>
+      </ol>
+      <div class="formula" id="kwgt"></div>
+      <button class="copy" id="copyAnd">공식 복사</button>
+      <div class="note">KWGT 위젯은 1분마다 바뀌어요(초 단위는 안 나와요). 퇴근 시간이 지나면 "퇴근! 🎉"으로 바뀌어요. 같은 방법으로 Text를 하나 더 추가해 <code>⏰ 퇴근까지</code> 같은 제목을 붙여도 좋아요.</div>
+    </div>
+    <div class="card">
+      <h2>② 홈 화면 아이콘 <span class="tag">설치 없이</span></h2>
+      <ol>
+        <li><b class="hl">Chrome</b> 또는 <b class="hl">삼성 인터넷</b>에서 <a href="./">퇴근 타이머</a>를 열어요.</li>
+        <li>Chrome: 오른쪽 위 <b class="hl">⋮</b> → <b class="hl">홈 화면에 추가</b><br>삼성 인터넷: 아래쪽 <b class="hl">≡</b> → <b class="hl">현재 페이지 추가</b> → <b class="hl">홈 화면</b></li>
+        <li>홈 화면 아이콘을 누르면 앱처럼 전체 화면으로 열려요.</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const APP_URL = 'https://jwkim1-hoho.github.io/my-apps/apps/leave-timer/';
+let s = { start:'09:00', hours:9 };
+try { Object.assign(s, JSON.parse(localStorage.getItem('leaveTimer.v1')) || {}); } catch(e) {}
+const save = () => { try { localStorage.setItem('leaveTimer.v1', JSON.stringify(s)); } catch(e) {} };
+
+for (let h = 4; h <= 12; h += 0.5) {
+  const o = document.createElement('option'); o.value = h;
+  o.textContent = Math.floor(h) + '시간' + (h % 1 ? ' 30분' : ''); $('hours').appendChild(o);
+}
+if (![...$('hours').options].some(o => Number(o.value) === s.hours)) {
+  const o = document.createElement('option'); o.value = s.hours;
+  o.textContent = Math.floor(s.hours) + '시간 ' + Math.round(s.hours % 1 * 60) + '분'; $('hours').appendChild(o);
+}
+
+const toMin = t => { const [h,m] = t.split(':').map(Number); return h*60+m; };
+const pad = n => String(n).padStart(2,'0');
+const endHM = () => { const m = (toMin(s.start) + Math.round(s.hours*60)) % 1440; return [Math.floor(m/60), m%60]; };
+
+function iosCode() {
+  return `// ⏰ 퇴근까지 남은 시간 위젯 (Scriptable)
+// 아래 두 줄만 바꾸면 돼요
+const START = "${s.start}"; // 출근 시각
+const HOURS = ${s.hours};      // 근무 시간(점심 포함)
+
+const APP = "${APP_URL}";
+const now = new Date();
+const [h, m] = START.split(":").map(Number);
+const start = new Date(now); start.setHours(h, m, 0, 0);
+let end = new Date(start.getTime() + HOURS * 3600000);
+const weekend = now.getDay() === 0 || now.getDay() === 6;
+const pad = n => String(n).padStart(2, "0");
+const hm = d => pad(d.getHours()) + ":" + pad(d.getMinutes());
+
+const w = new ListWidget();
+const g = new LinearGradient();
+g.colors = [new Color("#1d2433"), new Color("#111318")];
+g.locations = [0, 1];
+w.backgroundGradient = g;
+w.url = APP;
+w.setPadding(14, 14, 14, 14);
+
+function label(t) {
+  const x = w.addText(t);
+  x.font = Font.semiboldSystemFont(13);
+  x.textColor = new Color("#9aa1b1");
+}
+function big(t, color) {
+  const x = w.addText(t);
+  x.font = Font.boldSystemFont(26);
+  x.textColor = new Color(color || "#ffffff");
+  x.minimumScaleFactor = 0.5;
+}
+function bar(pct) {
+  const W = 200, H = 10;
+  const c = new DrawContext();
+  c.size = new Size(W, H); c.opaque = false; c.respectScreenScale = true;
+  const bg = new Path(); bg.addRoundedRect(new Rect(0, 0, W, H), 5, 5);
+  c.addPath(bg); c.setFillColor(new Color("#2a2e39")); c.fillPath();
+  const fw = Math.max(H, W * pct);
+  const fg = new Path(); fg.addRoundedRect(new Rect(0, 0, fw, H), 5, 5);
+  c.addPath(fg); c.setFillColor(new Color("#4f8cff")); c.fillPath();
+  const img = w.addImage(c.getImage());
+  img.imageSize = new Size(W / 1.6, H / 1.6);
+}
+
+if (weekend) {
+  label("⏰ 퇴근 타이머");
+  w.addSpacer();
+  big("주말 😎", "#34c38f");
+  w.addSpacer();
+} else if (now < start) {
+  label("☀️ 출근까지");
+  w.addSpacer(6);
+  const t = w.addDate(start); t.applyTimerStyle();
+  t.font = Font.boldSystemFont(26); t.textColor = Color.white(); t.minimumScaleFactor = 0.5;
+  w.addSpacer();
+  label("출근 " + hm(start));
+  w.refreshAfterDate = start;
+} else if (now >= end) {
+  label("⏰ 퇴근 타이머");
+  w.addSpacer();
+  big("퇴근! 🎉", "#34c38f");
+  w.addSpacer();
+  label("오늘도 고생 많았어요");
+} else {
+  const pct = (now - start) / (end - start);
+  label("⏰ 퇴근까지");
+  w.addSpacer(6);
+  const t = w.addDate(end); t.applyTimerStyle();
+  t.font = Font.boldSystemFont(26); t.textColor = Color.white(); t.minimumScaleFactor = 0.5;
+  w.addSpacer();
+  bar(pct);
+  w.addSpacer(6);
+  label(Math.floor(pct * 100) + "% · 퇴근 " + hm(end));
+  const next = new Date(Math.min(end.getTime(), now.getTime() + 10 * 60000));
+  w.refreshAfterDate = next;
+}
+
+if (config.runsInWidget) Script.setWidget(w);
+else await w.presentSmall();
+Script.complete();
+`;
+}
+
+function kwgt() {
+  const [h, m] = endHM();
+  return `$if(df(HHmm) < ${h}${pad(m)}, tf(${h}h${m}m0s, hh:mm), "퇴근! 🎉")$`;
+}
+
+function render() {
+  $('start').value = s.start;
+  $('hours').value = String(s.hours);
+  const [h, m] = endHM();
+  $('endTxt').textContent = pad(h) + ':' + pad(m);
+  $('iosCode').textContent = iosCode();
+  $('kwgt').textContent = kwgt();
+}
+$('start').onchange = e => { if (e.target.value) { s.start = e.target.value; save(); render(); } };
+$('hours').onchange = e => { s.hours = Number(e.target.value); save(); render(); };
+
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
+  $('ios').classList.toggle('hide', b.dataset.t !== 'ios');
+  $('and').classList.toggle('hide', b.dataset.t !== 'and');
+});
+if (/android/i.test(navigator.userAgent)) document.querySelector('.tab[data-t=and]').click();
+
+async function copy(text, btn) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy'); ta.remove();
+  }
+  const old = btn.textContent; btn.textContent = '✅ 복사됐어요'; setTimeout(() => btn.textContent = old, 1500);
+}
+$('copyIos').onclick = e => copy(iosCode(), e.target);
+$('copyAnd').onclick = e => copy(kwgt(), e.target);
+
+render();
+</script>
+</body>
+</html>
