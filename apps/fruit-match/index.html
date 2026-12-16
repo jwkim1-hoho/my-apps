@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>과일 3매치</title>
+<title>동물 3매치</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: linear-gradient(#1d2140, #111318);
@@ -28,6 +28,26 @@
   .tile.pop { opacity: 0; }
   .tile.pop span { transform: scale(1.6); }
   .tile.star span { background: radial-gradient(#fff6, #ffd16655); box-shadow: 0 0 10px #ffd166; }
+  .tile i { position: absolute; font-style: normal; pointer-events: none; }
+  .tile.row i, .tile.col i { right: 2px; bottom: 0; font-size: calc(var(--s) * .34); font-weight: 900; color: #fff;
+    background: #ff4d6d; border-radius: 8px; padding: 0 4px; line-height: 1.3; }
+  .tile.row span { background: linear-gradient(transparent 38%, #ff4d6d99 38%, #ff4d6d99 62%, transparent 62%), rgba(255,255,255,.08); }
+  .tile.col span { background: linear-gradient(90deg, transparent 38%, #ff4d6d99 38%, #ff4d6d99 62%, transparent 62%), rgba(255,255,255,.08); }
+  .tile.bomb span { background: radial-gradient(#ffb00088, #ff4d0044); box-shadow: 0 0 8px #ff7b00; }
+  .tile.bomb i { right: 0; bottom: -2px; font-size: calc(var(--s) * .38); }
+  .tile.sparkle span { animation: shine 1s infinite alternate; background: linear-gradient(135deg, #fff9, #ffd16699, #a78bfa99, #67e8f999); }
+  .tile.sparkle i { right: 0; top: -2px; font-size: calc(var(--s) * .36); animation: twinkle .6s infinite alternate; }
+  @keyframes shine { from { box-shadow: 0 0 6px #fff; transform: scale(1); } to { box-shadow: 0 0 18px #ffd166, 0 0 30px #a78bfa; transform: scale(1.08); } }
+  @keyframes twinkle { from { opacity: .4; transform: scale(.8) rotate(0); } to { opacity: 1; transform: scale(1.2) rotate(20deg); } }
+  .fx { position: absolute; pointer-events: none; z-index: 2; border-radius: 10px; }
+  .fx.beam { background: linear-gradient(90deg, transparent, #fff, #ff4d6d, #fff, transparent); animation: beam .35s forwards; }
+  .fx.beamv { background: linear-gradient(transparent, #fff, #ff4d6d, #fff, transparent); animation: beam .35s forwards; }
+  .fx.ring { border: 6px solid #ffb000; border-radius: 50%; animation: ring .4s forwards; }
+  .fx.flash { background: radial-gradient(#fff, #ffd16600 70%); animation: ring .45s forwards; }
+  @keyframes beam { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes ring { from { opacity: 1; transform: scale(.3); } to { opacity: 0; transform: scale(1.2); } }
+  .board.shake { animation: bshake .3s; }
+  @keyframes bshake { 25% { transform: translate(-5px, 3px); } 75% { transform: translate(5px, -3px); } }
   .combo { position: absolute; left: 50%; top: 45%; transform: translate(-50%,-50%); font-size: 34px; font-weight: 900;
     color: #ffd166; text-shadow: 0 2px 8px #000; pointer-events: none; opacity: 0; z-index: 3; white-space: nowrap; }
   .combo.show { animation: combo .8s; }
@@ -45,7 +65,7 @@
 </head>
 <body>
 <div id="app">
-  <h1>🍓 과일 3매치</h1>
+  <h1>🐼 동물 3매치</h1>
   <div class="stats">
     <div class="stat"><small>점수</small><b id="score">0</b></div>
     <div class="stat"><small>남은 시간</small><b id="time">60</b></div>
@@ -53,12 +73,16 @@
   </div>
   <div class="timebar"><div id="bar"></div></div>
   <div class="board" id="board"><div class="combo" id="combo"></div></div>
-  <div class="tip">옆 칸으로 밀어서 같은 과일 3개 이상을 한 줄로!<br>4개 이상 맞추면 ⭐ 생성 · ⭐를 터뜨리면 가로세로 한 줄씩 싹!</div>
+  <div class="tip">4개 ➜ ↔↕ 화살표 · 5개 ➜ 💣 폭탄 · 6개 ➜ ✨ 반짝이 동물<br>특수 블록은 맞추거나 <b>톡 누르면</b> 터져요!</div>
 </div>
 <div class="screen" id="start">
-  <h2>🍓 과일 3매치</h2>
-  <p>과일을 옆 칸으로 밀어서 자리를 바꿔요.<br>같은 과일이 <b>3개 이상</b> 한 줄이 되면 터져요.<br>
-  연달아 터지면 콤보 점수가 커지고 시간도 늘어나요!<br>제한 시간은 <b>60초</b>입니다.</p>
+  <h2>🐼 동물 3매치</h2>
+  <p>동물을 옆 칸으로 밀어서 자리를 바꿔요.<br>같은 동물이 <b>3개 이상</b> 한 줄이 되면 터져요.<br><br>
+  <b>4개</b> 맞추면 ↔↕ <b>화살표</b> — 한 줄 전체 펑!<br>
+  <b>5개</b>(또는 ㄱ·ㅗ 모양) 맞추면 💣 <b>폭탄</b> — 주변 5×5 펑!<br>
+  <b>6개</b> 맞추면 ✨ <b>반짝이 동물</b> — 누르면 같은 동물 전부 펑!<br>
+  (반짝이 동물은 가끔 그냥 떨어지기도 해요)<br><br>
+  특수 블록은 톡 누르기만 해도 터지고, 서로 연쇄돼요.<br>한 번에 15개 이상 터지면 🎰 <b>잭팟</b>! 제한 시간은 <b>60초</b>.</p>
   <button id="go">시작하기</button>
 </div>
 <div class="screen hide" id="end">
@@ -68,15 +92,17 @@
   <button id="again">한 번 더</button>
 </div>
 <script>
-const N = 7, KINDS = ['🍓','🍋','🍇','🍑','🥝','🫐'], TIME = 60;
+const N = 7, KINDS = ['🐼','🦊','🐸','🐨','🐯','🐧'], TIME = 60, SPARKLE_RATE = 0.015;
+const BADGE = { row: '↔', col: '↕', bomb: '💣', sparkle: '✨' };
 const boardEl = document.getElementById('board'), comboEl = document.getElementById('combo');
 let S = 40, grid = [], busy = false, sel = null, score = 0, timeLeft = TIME, timer = null, playing = false, hintTimer = null;
 let best = +localStorage.getItem('fruitMatchBest') || 0;
 document.getElementById('best').textContent = best;
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const at = i => grid[Math.floor(i/N)][i%N];
 
 function size() {
-  const w = Math.min(window.innerWidth - 30, 440), h = window.innerHeight - 290;
+  const w = Math.min(window.innerWidth - 30, 440), h = window.innerHeight - 300;
   S = Math.floor(Math.min(w, h) / N);
   boardEl.style.width = boardEl.style.height = (S*N + 6) + 'px';
   boardEl.style.setProperty('--s', S + 'px');
@@ -86,15 +112,20 @@ function size() {
 function makeTile(kind, r, c, fromRow) {
   const el = document.createElement('div'); el.className = 'tile';
   el.style.width = el.style.height = S + 'px';
-  const sp = document.createElement('span'); el.appendChild(sp);
-  const t = { kind, r, c, el, star: false }; sp.textContent = KINDS[kind];
+  const sp = document.createElement('span'); sp.textContent = KINDS[kind]; el.appendChild(sp);
+  const t = { kind, r, c, el, special: null, used: false };
   el.style.transition = 'none'; el.style.transform = `translate(${c*S}px, ${(fromRow ?? r)*S}px)`;
   boardEl.appendChild(el); void el.offsetWidth; el.style.transition = '';
   el.addEventListener('pointerdown', e => down(e, t));
   return t;
 }
 function place(t) { t.el.style.transform = `translate(${t.c*S}px, ${t.r*S}px)`; }
-function setStar(t) { t.star = true; t.el.classList.add('star'); }
+function setSpecial(t, type) {
+  t.special = type; t.used = false;
+  t.el.classList.remove('row','col','bomb','sparkle'); t.el.classList.add(type);
+  let b = t.el.querySelector('i'); if (!b) { b = document.createElement('i'); t.el.appendChild(b); }
+  b.textContent = BADGE[type];
+}
 
 function newBoard() {
   grid.flat().forEach(t => t && t.el.remove());
@@ -108,13 +139,13 @@ function newBoard() {
   grid.flat().forEach(place);
 }
 
-// 같은 과일 3개 이상 줄 찾기 → [{cells:[[r,c]...]}]
+// 같은 동물 3개 이상 줄 찾기 → [{cells, dir}]
 function findRuns(g) {
   const runs = [], K = (r,c) => g[r][c] ? g[r][c].kind : -1;
   for (let r=0; r<N; r++) { let c=0; while (c<N) { let e=c; while (e+1<N && K(r,e+1)===K(r,c) && K(r,c)>=0) e++;
-    if (e-c>=2) runs.push(Array.from({length:e-c+1}, (_,i)=>[r,c+i])); c=e+1; } }
+    if (e-c>=2) runs.push({ dir: 'h', cells: Array.from({length:e-c+1}, (_,i)=>[r,c+i]) }); c=e+1; } }
   for (let c=0; c<N; c++) { let r=0; while (r<N) { let e=r; while (e+1<N && K(e+1,c)===K(r,c) && K(r,c)>=0) e++;
-    if (e-r>=2) runs.push(Array.from({length:e-r+1}, (_,i)=>[r+i,c])); r=e+1; } }
+    if (e-r>=2) runs.push({ dir: 'v', cells: Array.from({length:e-r+1}, (_,i)=>[r+i,c]) }); r=e+1; } }
   return runs;
 }
 
@@ -128,8 +159,9 @@ function hasMove() {
   }
   return null;
 }
+const hasSpecial = () => grid.flat().some(t => t && t.special);
 
-// 입력: 밀기 또는 두 번 탭
+// 입력: 밀기 / 두 번 탭 / 특수 블록은 한 번 탭
 let drag = null;
 function down(e, t) {
   e.preventDefault(); if (busy || !playing) return;
@@ -149,13 +181,17 @@ window.addEventListener('pointermove', e => {
 window.addEventListener('pointerup', e => {
   if (!drag || drag.id !== e.pointerId) return;
   const t = drag.t, moved = drag.moved; drag = null;
-  if (moved || busy) return;
+  if (moved || busy || !playing) return;
   if (sel && sel !== t && Math.abs(sel.r-t.r) + Math.abs(sel.c-t.c) === 1) { const a = sel; unselect(); trySwap(a, t); }
+  else if (t.special) { unselect(); tapSpecial(t); }
   else if (sel === t) unselect();
   else { unselect(); sel = t; t.el.classList.add('sel'); }
 });
 function unselect() { if (sel) sel.el.classList.remove('sel'); sel = null; }
 
+async function tapSpecial(t) {
+  busy = true; await resolve(null, new Set([t.r*N + t.c])); busy = false; armHint();
+}
 async function trySwap(a, b) {
   busy = true;
   swapTiles(a, b); await wait(200);
@@ -168,49 +204,92 @@ function swapTiles(a, b) {
   grid[a.r][a.c] = a; grid[b.r][b.c] = b; place(a); place(b);
 }
 
-async function resolve(moved) {
-  let combo = 0, runs = findRuns(grid);
-  while (runs.length) {
+// 맞춘 줄 → 없앨 칸 + 새로 만들 특수 블록
+function planRuns(runs, moved) {
+  const kill = new Set(), creates = new Map(), rank = { row: 1, col: 1, bomb: 2, sparkle: 3 };
+  const count = {}; runs.forEach(run => run.cells.forEach(([r,c]) => { const i = r*N+c; kill.add(i); count[i] = (count[i]||0) + 1; }));
+  const want = (i, type) => { const cur = creates.get(i); if (!cur || rank[type] > rank[cur]) creates.set(i, type); };
+  runs.forEach(run => {
+    const L = run.cells.length;
+    const cross = run.cells.find(([r,c]) => count[r*N+c] > 1);
+    let type = L >= 6 ? 'sparkle' : L === 5 ? 'bomb' : L === 4 ? (run.dir === 'h' ? 'col' : 'row') : null;
+    if (cross && (!type || rank[type] < 2)) type = 'bomb'; // ㄱ·ㅗ·十 모양
+    if (!type) return;
+    const free = run.cells.filter(([r,c]) => !grid[r][c].special);
+    if (!free.length) return;
+    const pick = (cross && !grid[cross[0]][cross[1]].special && cross)
+      || (moved && free.find(([r,c]) => moved.some(t => t.r===r && t.c===c)))
+      || free[Math.floor(free.length/2)];
+    want(pick[0]*N + pick[1], type);
+  });
+  return { kill, creates };
+}
+
+// 특수 블록 연쇄 폭발
+function expand(kill) {
+  const queue = [...kill];
+  const add = (r, c) => { if (r<0||r>=N||c<0||c>=N) return; const i = r*N+c; if (!kill.has(i)) { kill.add(i); queue.push(i); } };
+  while (queue.length) {
+    const t = at(queue.shift()); if (!t || !t.special || t.used) continue;
+    t.used = true; const { r, c } = t;
+    if (t.special === 'row') { fx('beam', r, c); for (let k=0; k<N; k++) add(r, k); }
+    if (t.special === 'col') { fx('beamv', r, c); for (let k=0; k<N; k++) add(k, c); }
+    if (t.special === 'bomb') { fx('ring', r, c); for (let dr=-2; dr<=2; dr++) for (let dc=-2; dc<=2; dc++) add(r+dr, c+dc); }
+    if (t.special === 'sparkle') { grid.flat().forEach(o => { if (o.kind === t.kind) { add(o.r, o.c); fx('flash', o.r, o.c); } }); }
+  }
+}
+
+function fx(type, r, c) {
+  const d = document.createElement('div'); d.className = 'fx ' + type;
+  if (type === 'beam') Object.assign(d.style, { left: 0, top: (r*S + S*.3) + 'px', width: (N*S) + 'px', height: (S*.4) + 'px' });
+  else if (type === 'beamv') Object.assign(d.style, { top: 0, left: (c*S + S*.3) + 'px', height: (N*S) + 'px', width: (S*.4) + 'px' });
+  else if (type === 'ring') Object.assign(d.style, { left: ((c-2)*S) + 'px', top: ((r-2)*S) + 'px', width: (5*S) + 'px', height: (5*S) + 'px' });
+  else Object.assign(d.style, { left: (c*S - S*.2) + 'px', top: (r*S - S*.2) + 'px', width: (S*1.4) + 'px', height: (S*1.4) + 'px' });
+  boardEl.appendChild(d); setTimeout(() => d.remove(), 500);
+  boardEl.classList.remove('shake'); void boardEl.offsetWidth; boardEl.classList.add('shake');
+}
+
+async function resolve(moved, preKill) {
+  let combo = 0;
+  while (true) {
+    let kill, creates;
+    if (preKill) { kill = preKill; creates = new Map(); preKill = null; }
+    else { const runs = findRuns(grid); if (!runs.length) break; ({ kill, creates } = planRuns(runs, moved)); }
     combo++;
-    const kill = new Set(), keep = new Set();
-    runs.forEach(run => {
-      run.forEach(([r,c]) => kill.add(r*N+c));
-      if (run.length >= 4) { // 4개 이상: 별 생성 (옮긴 칸이 있으면 그 자리에)
-        const m = (moved && run.find(([r,c]) => moved.some(t => t.r===r && t.c===c))) || run[Math.floor(run.length/2)];
-        keep.add(m[0]*N+m[1]);
-      }
-    });
-    // 별이 터지면 가로·세로 한 줄 전체
-    let grew = true;
-    while (grew) { grew = false;
-      [...kill].forEach(i => { const t = grid[Math.floor(i/N)][i%N];
-        if (t && t.star && !t.used) { t.used = true; grew = true;
-          for (let k=0; k<N; k++) { kill.add(t.r*N+k); kill.add(k*N+t.c); } } }); }
-    keep.forEach(i => { const t = grid[Math.floor(i/N)][i%N]; if (!t.star) { kill.delete(i); setStar(t); } });
-    const pts = kill.size * 10 * combo;
-    score += pts; document.getElementById('score').textContent = score;
-    if (combo >= 2) { timeLeft = Math.min(TIME, timeLeft + 1); showTime(); showCombo(combo >= 4 ? `🔥 ${combo} 콤보!` : `${combo} 콤보!`); }
-    if (navigator.vibrate) try { navigator.vibrate(combo > 1 ? 40 : 20); } catch(e){}
-    kill.forEach(i => grid[Math.floor(i/N)][i%N].el.classList.add('pop'));
-    await wait(220);
+    creates.forEach((_, i) => kill.delete(i));
+    expand(kill);
+    creates.forEach((type, i) => { kill.delete(i); setSpecial(at(i), type); });
+    let pts = kill.size * 10 * combo, msg = combo >= 2 ? (combo >= 4 ? `🔥 ${combo} 콤보!` : `${combo} 콤보!`) : '';
+    if (kill.size >= 15) { pts += 500; msg = `🎰 잭팟! +${pts}`; timeLeft = Math.min(TIME, timeLeft + 3); }
+    else if (combo >= 2) timeLeft = Math.min(TIME, timeLeft + 1);
+    const made = [...creates.values()];
+    if (!msg && made.length) msg = made.includes('sparkle') ? '✨ 반짝이 동물!' : made.includes('bomb') ? '💣 폭탄 생성!' : '↔ 화살표 생성!';
+    score += pts; document.getElementById('score').textContent = score; showTime();
+    if (msg) showCombo(msg);
+    if (navigator.vibrate) try { navigator.vibrate(kill.size >= 15 ? [60,40,60,40,120] : combo > 1 ? 40 : 20); } catch(e){}
+    kill.forEach(i => at(i).el.classList.add('pop'));
+    await wait(kill.size >= 15 ? 320 : 220);
     kill.forEach(i => { const r = Math.floor(i/N), c = i%N; grid[r][c].el.remove(); grid[r][c] = null; });
-    // 아래로 떨어뜨리고 위에서 새 과일 채우기
+    // 아래로 떨어뜨리고 위에서 새 동물 채우기 (가끔 반짝이 동물)
     for (let c=0; c<N; c++) {
       let w = N-1;
       for (let r=N-1; r>=0; r--) if (grid[r][c]) { const t = grid[r][c]; grid[r][c] = null; grid[w][c] = t; t.r = w; place(t); w--; }
       const empty = w + 1;
-      for (let r=w; r>=0; r--) grid[r][c] = makeTile(Math.floor(Math.random()*KINDS.length), r, c, r - empty);
+      for (let r=w; r>=0; r--) { const t = makeTile(Math.floor(Math.random()*KINDS.length), r, c, r - empty);
+        if (Math.random() < SPARKLE_RATE) setSpecial(t, 'sparkle'); grid[r][c] = t; }
       for (let r=w; r>=0; r--) place(grid[r][c]);
     }
     await wait(260);
-    moved = null; runs = findRuns(grid);
+    moved = null;
   }
-  if (!hasMove()) { showCombo('🔀 섞는 중'); await wait(500); newBoard(); await wait(300); }
+  if (!hasMove() && !hasSpecial()) { showCombo('🔀 섞는 중'); await wait(500); newBoard(); await wait(300); }
 }
 
 function showCombo(txt) { comboEl.textContent = txt; comboEl.classList.remove('show'); void comboEl.offsetWidth; comboEl.classList.add('show'); }
 function clearHint() { clearTimeout(hintTimer); document.querySelectorAll('.hint').forEach(e => e.classList.remove('hint')); }
 function armHint() { clearHint(); hintTimer = setTimeout(() => { if (!playing || busy) return;
+  const sp = grid.flat().find(t => t.special);
+  if (sp) { sp.el.classList.add('hint'); return; }
   const m = hasMove(); if (m) m.forEach(([r,c]) => grid[r][c].el.classList.add('hint')); }, 5000); }
 function showTime() { document.getElementById('time').textContent = Math.ceil(timeLeft);
   document.getElementById('bar').style.width = (timeLeft / TIME * 100) + '%'; }
