@@ -60,7 +60,8 @@
       👆 화면을 좌우로 끌어 주전이를 움직여요<br>
       ⚪ 떡 <b>+10</b> · 🥟 만두 <b>+20</b> · 🌟 황금떡 <b>+50</b><br>
       🌶️ 고추 · 🪨 돌멩이를 받으면 <b>목숨 -1</b><br>
-      🍲 떡 10개를 모으면 <b>떡국 한 그릇</b> = 한 살!
+      🍲 떡 10개를 모으면 <b>떡국 한 그릇</b> = 한 살!<br>
+      🔥 12초마다 단계 UP! 나중엔 <b>우르르 동시에</b> 떨어져요
     </div>
     <button class="big" id="startBtn">시작하기</button>
     <div class="best" id="bestTxt"></div>
@@ -271,7 +272,7 @@ function beep(f, d = .08, type = 'sine', v = .15) {
 
 /* ---------- 게임 ---------- */
 function start() {
-  game = { t: 0, left: 60, score: 0, lives: 3, items: [], spawn: 0, inBowl: 0, bowls: 0, combo: 0 };
+  game = { t: 0, left: 60, score: 0, lives: 3, items: [], spawn: 0, inBowl: 0, bowls: 0, combo: 0, stage: 1 };
   px = tx = W / 2; placeJ();
   drawPile(jujEl, 0); jujEl.querySelector('.steam').setAttribute('opacity', '0');
   document.getElementById('startScr').classList.add('hide');
@@ -283,7 +284,7 @@ function hud() {
   document.getElementById('time').textContent = Math.ceil(game.left);
   document.getElementById('score').textContent = game.score;
   document.getElementById('lives').textContent = '❤️'.repeat(game.lives) + '🤍'.repeat(3 - game.lives);
-  document.getElementById('bowls').textContent = `🍲 떡국 ${game.bowls}그릇 · 그릇 안 떡 ${game.inBowl}/10`;
+  document.getElementById('bowls').textContent = `${game.stage}단계 · 🍲 떡국 ${game.bowls}그릇 · 그릇 안 떡 ${game.inBowl}/10`;
 }
 function pop(x, y, txt, color) {
   const d = document.createElement('div'); d.className = 'pop'; d.textContent = txt; d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.color = color;
@@ -357,12 +358,32 @@ function loop(now) {
     tx = Math.max(JW * .35, Math.min(W - JW * .35, tx));
     px += (tx - px) * Math.min(1, dt * 18); placeJ();
 
+    // 단계: 12초마다 1단계씩 (1~5단계)
+    const stage = Math.min(5, 1 + Math.floor(game.t / 12));
+    if (stage > game.stage) {
+      game.stage = stage; hud();
+      const msg = ['', '', '조금 빨라져요!', '두 개씩 떨어져요!', '우르르 쏟아져요!', '떡 폭풍이다!!'][stage];
+      banner(`🔥 ${stage}단계<small>${msg}</small>`);
+      [523, 659, 784].forEach((f, i) => setTimeout(() => beep(f, .1, 'triangle'), i * 80));
+    }
     const lvl = Math.min(game.t / 60, 1);
     game.spawn -= dt;
     if (game.spawn <= 0) {
-      const type = pickType(game.t), r = ITEMS[type].r * Math.min(1.25, W / 380);
-      game.items.push({ type, r, x: r + Math.random() * (W - 2 * r), y: -r, vy: H * (.22 + lvl * .35 + Math.random() * .12), rot: Math.random() * 6, vr: (Math.random() - .5) * 4, t: 0 });
-      game.spawn = .75 - lvl * .42 + Math.random() * .2;
+      // 한 번에 떨어지는 개수: 1단계 1개 → 5단계 최대 5개
+      const maxN = [0, 1, 2, 3, 4, 5][stage];
+      const n = 1 + Math.floor(Math.random() * maxN * (0.5 + Math.random() * 0.5) + (stage >= 3 ? 0.6 : 0));
+      const cnt = Math.min(n, maxN);
+      const sc = Math.min(1.25, W / 380);
+      const cols = Math.max(cnt, Math.floor(W / 70));
+      const picks = [...Array(cols).keys()].sort(() => Math.random() - .5).slice(0, cnt);
+      const baseV = H * (.22 + lvl * .45);
+      picks.forEach((c, i) => {
+        const type = pickType(game.t), r = ITEMS[type].r * sc;
+        const colW = W / cols;
+        const x = Math.max(r, Math.min(W - r, colW * (c + .5) + (Math.random() - .5) * (colW - 2 * r)));
+        game.items.push({ type, r, x, y: -r - i * 25 * Math.random(), vy: baseV * (.85 + Math.random() * .35), rot: Math.random() * 6, vr: (Math.random() - .5) * 4, t: 0 });
+      });
+      game.spawn = (.8 - lvl * .3) * (cnt > 1 ? 1.25 : 1) + Math.random() * .2;
     }
     const b = bowlRect();
     for (let i = game.items.length - 1; i >= 0; i--) {
