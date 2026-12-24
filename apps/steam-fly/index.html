@@ -54,13 +54,14 @@
     <div class="heroBox"><span class="puff"></span><span class="puff"></span><span class="puff"></span><svg id="heroJ" viewBox="0 0 220 270"></svg></div>
     <h1>주전이의<br><em>김 모락모락 비행</em></h1>
     <div class="rules">
-      👆 화면을 <b>누르고 있는 동안</b> 김을 뿜으며 올라가요<br>
+      <span id="ruleHold">👆 화면을 <b>누르고 있는 동안</b> 김을 뿜으며 올라가요</span><br>
       ✋ 손을 떼면 천천히 내려와요<br>
       🍲 위아래 <b>냄비 탑</b>에 부딪히면 끝!<br>
       🍃 찻잎 <b>+1</b> · 🫖 황금 찻주전자 <b>+5</b><br>
       🚀 멀리 갈수록 점점 빨라지고 틈이 좁아져요
     </div>
     <button class="big" id="startBtn">출발!</button>
+    <div class="best" id="keyTip"></div>
     <div class="best" id="bestTxt"></div>
   </div>
 
@@ -177,18 +178,41 @@ function addObstacle() {
 }
 
 /* ---------- 입력 ---------- */
-function press(e) {
-  if (!running) return;
-  e.preventDefault();
+// PC(마우스·키보드)인지 확인해서 안내 문구 바꾸기
+const isPC = matchMedia('(hover: hover) and (pointer: fine)').matches;
+if (isPC) {
+  $('tapTxt').textContent = '🖱️ 마우스 왼쪽 버튼이나 스페이스바를 꾹 누르세요!';
+  $('ruleHold').innerHTML = '🖱️ <b>마우스 버튼</b>이나 <b>스페이스바(↑)</b>를 누르고 있는 동안 김을 뿜으며 올라가요';
+  $('keyTip').textContent = '⌨️ 스페이스바나 엔터를 눌러도 시작해요';
+}
+let endAt = 0;
+function hold() {
   holding = true;
   if (!game.started) { game.started = true; $('tapTxt').classList.add('hide'); }
 }
+function press(e) {
+  if (!running) return;
+  if (e.button !== undefined && e.button > 0) return;   // 오른쪽 버튼 무시
+  e.preventDefault();
+  hold();
+}
 function release() { holding = false; }
-cv.addEventListener('pointerdown', press);
+// 게임 화면 바깥(PC의 양옆 여백)을 눌러도 동작
+document.addEventListener('pointerdown', press);
 addEventListener('pointerup', release);
 addEventListener('pointercancel', release);
-addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'ArrowUp') { if (!running) return; holding = true; if (!game.started) { game.started = true; $('tapTxt').classList.add('hide'); } } });
-addEventListener('keyup', e => { if (e.code === 'Space' || e.code === 'ArrowUp') holding = false; });
+addEventListener('blur', release);                     // 창 밖으로 나가면 손 뗀 것으로
+document.addEventListener('contextmenu', e => { if (running) e.preventDefault(); });
+const FLY_KEYS = ['Space', 'ArrowUp', 'KeyW'];
+addEventListener('keydown', e => {
+  const k = e.code;
+  if (FLY_KEYS.includes(k) || k === 'Enter') e.preventDefault();   // 스크롤·버튼 눌림 막기
+  if (running) { if (FLY_KEYS.includes(k)) hold(); return; }
+  if (e.repeat) return;
+  // 시작·결과 화면에서는 스페이스/엔터로 바로 시작 (결과 직후 실수로 넘어가지 않게 0.7초 대기)
+  if ((k === 'Space' || k === 'Enter') && performance.now() - endAt > 700) start();
+});
+addEventListener('keyup', e => { if (FLY_KEYS.includes(e.code)) holding = false; });
 
 /* ---------- 효과 ---------- */
 function popText(txt, x, y, color) {
@@ -427,12 +451,14 @@ function showBest() {
 }
 function start() {
   resize(); newGame(); running = true; holding = false;
+  if (document.activeElement) document.activeElement.blur();
   $('startScr').classList.add('hide'); $('endScr').classList.add('hide');
   $('tapTxt').classList.remove('hide');
   $('dist').textContent = '0m'; $('score').textContent = '🍃 0';
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {}
 }
 function endGame() {
+  endAt = performance.now(); holding = false;
   running = false;
   const m = Math.floor(game.dist / PX_PER_M);
   const total = m + game.leaves * 3;
