@@ -14,7 +14,14 @@
   .hud .box { background: rgba(60,35,15,.75); color: #fff; border-radius: 14px; padding: 6px 12px; font-size: 16px; }
   .hud .h { color: #ffd45a; font-size: 20px; }
   .hud .hearts { font-size: 20px; letter-spacing: 2px; }
-  .ctrl { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; display: flex; z-index: 4; }
+  .ctrl { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; display: flex; z-index: 4; touch-action: none; }
+  canvas, .ctrl div { touch-action: none; }
+  button, a { touch-action: manipulation; }
+  /* PC: 가로로 넓게, 버튼은 작게 */
+  body.pc #wrap { max-width: 960px; max-height: 640px; top: 50%; bottom: auto; height: 100%; transform: translateY(-50%); border-radius: 18px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  body.pc .ctrl { height: 22%; }
+  body.pc .ctrl div { cursor: pointer; padding-bottom: 14px; font-size: 15px; }
+  body.pc .ctrl small { opacity: .7; font-size: 12px; }
   .ctrl div { flex: 1; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 22px; font-weight: 900; font-size: 17px; color: rgba(60,35,15,.55); }
   .ctrl div span { background: rgba(255,255,255,.45); border: 2px solid rgba(60,35,15,.25); border-radius: 20px; padding: 10px 18px; transition: transform .08s; }
   .ctrl div.on span { transform: scale(.92); background: rgba(255,212,90,.8); }
@@ -127,13 +134,31 @@ jImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns=
 const $ = id => document.getElementById(id);
 const wrap = $('wrap'), cv = $('cv'), ctx = cv.getContext('2d');
 let W = 0, H = 0, GROUND = 0;
+// PC(마우스·키보드)면 가로로 넓은 화면으로
+const isPC = matchMedia('(hover: hover) and (pointer: fine)').matches;
+if (isPC) document.body.classList.add('pc');
 function resize() {
   const r = wrap.getBoundingClientRect(); W = r.width; H = r.height;
-  GROUND = Math.round(H * .66);
+  const oldG = GROUND;
+  GROUND = Math.round(H * (isPC ? .72 : .66));
   const d = Math.min(devicePixelRatio || 1, 2);
   cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+  // 게임 중에 화면 크기가 바뀌면(주소창 숨김 등) 바닥 위치에 맞춰 옮기기
+  if (game && oldG && oldG !== GROUND) {
+    const dy = GROUND - oldG;
+    game.y += dy;
+    for (const it of game.items) it.y += dy;
+  }
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize);
+
+// 휴대폰에서 빠르게 두 번 누르거나(2단 점프) 두 손가락이 닿아도 화면이 확대되지 않게 막기
+const notMenu = e => !e.target.closest('.screen');
+document.addEventListener('touchstart', e => { if (notMenu(e) || e.touches.length > 1) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchend', e => { if (notMenu(e)) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+document.addEventListener('dblclick', e => e.preventDefault());
+['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
 
 /* ---------- 값 ---------- */
 const PW = 54, PH = 66, SLIDE_H = 34;
@@ -217,8 +242,9 @@ addEventListener('keydown', e => {
   if ((k === 'Space' || k === 'Enter') && performance.now() - endAt > 700) start();
 });
 addEventListener('keyup', e => { if (SLIDE_KEYS.includes(e.code)) setSlide(false); });
-const isPC = matchMedia('(hover: hover) and (pointer: fine)').matches;
 if (isPC) {
+  $('slideBtn').innerHTML = '<span>⬇️ 숙이기 <small>[↓]</small></span>';
+  $('jumpBtn').innerHTML = '<span>⬆️ 점프 <small>[스페이스]</small></span>';
   $('keyTip').textContent = '⌨️ 스페이스바(↑) 점프 · ↓ 숙이기 · 마우스로 버튼 클릭도 돼요';
   $('rules').innerHTML = '🏃 주전이가 주방을 쉬지 않고 달려요<br>⬆️ <b>스페이스바·↑</b> 점프! 공중에서 한 번 더 누르면 <b>2단 점프</b><br>⬇️ <b>↓ 키</b>를 누르고 있으면 숙이기<br>🍲 바닥 냄비는 <b>뛰어넘고</b>, 🍳 날아오는 프라이팬은 <b>숙여서</b> 피해요<br>🍃 찻잎 +1 · 🫖 황금 찻주전자 +5 · ❤️ 목숨 3개';
 }
@@ -459,6 +485,7 @@ function endGame() {
 }
 $('startBtn').onclick = start;
 $('againBtn').onclick = start;
+resize();
 showBest();
 newGame();
 requestAnimationFrame(t => { last = t; loop(t); });
