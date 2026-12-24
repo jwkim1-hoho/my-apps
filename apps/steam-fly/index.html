@@ -133,7 +133,7 @@ addEventListener('resize', resize); resize();
 
 /* ---------- 값 ---------- */
 const PW = 52, PH = 64;           // 주전이 크기
-const GRAV = 1250, THRUST = 2500, MAXUP = -460, MAXDOWN = 560;
+const GRAV = 850, THRUST = 1900, MAXUP = -400, MAXDOWN = 380;
 const PX_PER_M = 30;
 const BEST_KEY = 'jujeoni-steam-best';
 const $ = id => document.getElementById(id);
@@ -145,15 +145,15 @@ const clouds = Array.from({ length: 6 }, (_, i) => ({ x: i / 6 * 1.4, y: .12 + M
 function newGame() {
   game = {
     x: W * .3, y: H * .45, vy: 0, dist: 0, leaves: 0, score: 0,
-    speed: 190, obs: [], items: [], steam: [], sparks: [],
+    speed: 175, obs: [], items: [], steam: [], sparks: [],
     nextObs: W * .9, started: false, dead: false, deadT: 0, ang: 0
   };
 }
 function difficulty() {
   const m = game.dist / PX_PER_M;
   return {
-    speed: Math.min(190 + m * 1.6, 380),
-    gap: Math.max(H * .36 - m * .55, Math.max(150, PH * 2.3)),
+    speed: Math.min(175 + m * 1.2, 340),
+    gap: Math.max(H * .40 - m * .45, Math.max(175, PH * 2.7)),
     space: Math.max(260 - m * .4, 190)
   };
 }
@@ -273,8 +273,8 @@ function step(dt) {
 
   // 충돌: 주전이 몸통을 원 두 개로 근사
   const hits = [
-    { x: g.x, y: g.y - PH * .58, r: PW * .36 },   // 머리
-    { x: g.x, y: g.y - PH * .2, r: PW * .26 }     // 몸
+    { x: g.x, y: g.y - PH * .58, r: PW * .30 },   // 머리
+    { x: g.x, y: g.y - PH * .2, r: PW * .22 }     // 몸
   ];
   let hit = false;
   if (g.y - PH < -40 || g.y > H + 10) hit = true;
