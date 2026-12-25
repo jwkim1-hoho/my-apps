@@ -15,6 +15,7 @@
   #pad { position: relative; width: 156px; height: 156px; }
   #pad button { position: absolute; width: 54px; height: 54px; border: none; border-radius: 14px; background: #f3f5fb; color: #24345c; font-size: 24px; font-weight: 900; box-shadow: 0 4px 0 #8f9bbd; touch-action: none; }
   #pad button.on { transform: translateY(3px); box-shadow: 0 1px 0 #8f9bbd; background: #ffe07a; }
+  #pad small { display: block; font-size: 12px; line-height: 1; } #pU, #pD { line-height: 1; }
   #pU { left: 51px; top: 0; } #pD { left: 51px; bottom: 4px; } #pL { left: 0; top: 50px; } #pR { right: 0; top: 50px; }
   #grab { width: 128px; height: 128px; border-radius: 50%; border: 6px solid #fff; background: #e8452f; color: #fff; font: inherit; font-size: 27px; font-weight: 900; box-shadow: 0 7px 0 #8e2113; touch-action: none; }
   #grab:active { transform: translateY(5px); box-shadow: 0 2px 0 #8e2113; } #grab:disabled { background: #8b8fa3; box-shadow: 0 7px 0 #5a5e72; }
@@ -39,8 +40,8 @@
   <div id="stage"><canvas id="cv"></canvas></div>
   <div id="ctl">
     <div id="pad">
-      <button id="pU" aria-label="뒤로">▲</button><button id="pL" aria-label="왼쪽">◀</button>
-      <button id="pR" aria-label="오른쪽">▶</button><button id="pD" aria-label="앞으로">▼</button>
+      <button id="pU" aria-label="뒤로">▲<small>뒤</small></button><button id="pL" aria-label="왼쪽">◀</button>
+      <button id="pR" aria-label="오른쪽">▶</button><button id="pD" aria-label="앞으로">▼<small>앞</small></button>
     </div>
     <button id="grab">뽑기!</button>
   </div>
@@ -53,9 +54,10 @@
   <div class="rules">
     🕹️ <b>◀ ▶</b> 좌우, <b>▲ ▼</b> 뒤·앞으로 집게 이동<br>
     👆 <b>톡</b> 치면 아주 조금, <b>꾹</b> 누르면 쭉 이동<br>
-    🎯 바닥의 <b>빨간 과녁</b>을 인형 발밑에 맞추세요<br>
-    💪 한가운데를 잡을수록 안 놓쳐요<br>
-    🪙 동전 10개, 한 번에 30초<br>
+    🎯 <b>빨간 점</b>을 맨 위 인형의 배 한가운데에!<br>
+    〰️ 집게가 흔들려요. <b>멈춘 뒤</b> 뽑아요<br>
+    🧸 깔렸거나 누운 인형은 더 어려워요<br>
+    🪙 동전 10개, 한 번에 20초<br>
     💻 PC: 화살표 키와 스페이스
   </div>
   <button class="big" id="startBtn">시작하기</button>
@@ -179,9 +181,9 @@ function resize() {
   cv.width = CW * DPR; cv.height = CH * DPR; S = Math.min(CW / VW, CH / VH); OX = (CW - VW * S) / 2; OY = (CH - VH * S) / 2;
 }
 addEventListener('resize', resize);
-const sc = z => .62 + .38 * z, fy = z => 302 + 108 * z, cy = z => 84 - 28 * z;
+const sc = z => .62 + .38 * z, fy = z => 281 + 130 * z, cy = z => 84 - 28 * z;
 const pt = (x, z, h = 0) => [200 + x * 178 * sc(z), fy(z) - h * (fy(z) - cy(z))];
-const HOLE = { x: -.42, z: .56 }, HOME = { x: -.71, z: .79 }, DEPTH = 1.15, RAD = .165, REACH = .17, HANG = .2;
+const HOLE = { x: -.42, z: .56 }, HOME = { x: -.71, z: .79 }, DEPTH = 1.15, REACH = .17, HANG = .2, LAP = .2, THICK = .13, COUNT = 36;
 const inHole = (x, z) => x < HOLE.x && z > HOLE.z;
 const dist = (a, b) => Math.hypot(a.x - b.x, (a.z - b.z) * DEPTH);
 
@@ -190,23 +192,30 @@ const KEY = 'claw-machine-book';
 let book = {}, game = null, dolls = [], keys = {}, last = 0, clock = 0;
 try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && typeof v === 'object') book = v; } catch (_) {}
 function pickDoll() { let q = Math.random() * DOLLS.reduce((a, d) => a + d.f, 0); for (let i = 0; i < DOLLS.length; i++) if ((q -= DOLLS[i].f) < 0) return i; return 0; }
-function settle(n) {                 // 인형끼리 겹치지 않게 밀어 주기
-  while (n--) for (const a of dolls) {
-    if (a.held || a.h > .05) continue;
-    for (const b of dolls) {
-      if (a === b || b.held || b.h > .05) continue;
-      const d = dist(a, b) || .01, o = RAD * 2 - d;
-      if (o > 0) { const ux = (a.x - b.x) / d * o * .25, uz = (a.z - b.z) * DEPTH / d * o * .25 / DEPTH; a.x += ux; a.z += uz; b.x -= ux; b.z -= uz; }
-    }
-    a.x = Math.max(-.86, Math.min(.86, a.x)); a.z = Math.max(.07, Math.min(.94, a.z));
-    if (a.x < HOLE.x + .16 && a.z > HOLE.z - .1) { if (HOLE.x + .16 - a.x < (a.z - HOLE.z + .1) * DEPTH) a.x = HOLE.x + .16; else a.z = HOLE.z - .1; }
+const lying = d => Math.abs(Math.sin(d.tilt));
+function fence(d) {                  // 벽과 구멍 울타리 안쪽으로
+  d.x = Math.max(-.86, Math.min(.86, d.x)); d.z = Math.max(.07, Math.min(.93, d.z));
+  const a = HOLE.x + .13 - d.x, b = (d.z - HOLE.z + .1) * DEPTH; if (a > 0 && b > 0) { if (a < b) d.x += a; else d.z = HOLE.z - .1; }
+}
+function rest(d, n) {                // 먼저 깔린 인형(배열 앞쪽) 위에 얹히는 높이
+  let h = 0; for (let i = 0; i < n; i++) { const b = dolls[i]; if (b.held || b === d) continue; const q = dist(b, d) / LAP; if (q < 1) h = Math.max(h, b.base + THICK * Math.sqrt(1 - q * q)); }
+  return h;
+}
+const rebase = () => dolls.forEach((d, i) => { if (!d.held) d.base = inHole(d.x, d.z) ? -9 : rest(d, i); });
+const toTop = d => { dolls.splice(dolls.indexOf(d), 1); dolls.push(d); };
+function pile() {
+  dolls = [];
+  for (let i = 0; i < COUNT; i++) {
+    let best = null;
+    for (let t = 0; t < 3; t++) { const d = { x: Math.random() * 1.72 - .86, z: Math.random() * .86 + .07 }; fence(d); d.base = rest(d, i); if (!best || d.base < best.base) best = d; }
+    const r = Math.random(), sg = Math.random() < .5 ? -1 : 1;      // 서 있기 / 누워 있기 / 거꾸로 박히기
+    dolls.push({ ...best, k: pickDoll(), h: best.base, vh: 0, wob: 0, tilt: sg * (r < .5 ? Math.random() * .5 : r < .85 ? 1 + Math.random() * .7 : 2.5 + Math.random() * .6) });
   }
 }
 function start() {
-  dolls = Array.from({ length: 13 }, () => ({ k: pickDoll(), x: Math.random() * 1.7 - .85, z: Math.random() * .87 + .07, h: 0, vh: 0, tilt: (Math.random() - .5) * .24, wob: 0 }));
-  settle(300);
-  game = { coins: 10, won: [], st: 'aim', t: 0, left: 30, x: HOME.x, z: HOME.z, h: .92, open: 1, vx: 0, vz: 0, sway: 0, hold: null, msg: '', msgT: 0, mood: 0, moodT: 0, prize: null, prizeT: 0 };
-  keys = {}; closeAll(); say('화살표로 집게를 움직여요!', 2.2); $('grab').disabled = false; beep(520, .1); beep(780, .15, .1);
+  pile();
+  game = { coins: 10, won: [], st: 'aim', t: 0, left: 20, ox: 0, oz: 0, wx: 0, wz: 0, x: HOME.x, z: HOME.z, h: .92, open: 1, vx: 0, vz: 0, hold: null, msg: '', msgT: 0, mood: 0, moodT: 0, prize: null, prizeT: 0 };
+  keys = {}; closeAll(); say('빨간 점을 인형 배에 딱!', 2.2); $('grab').disabled = false; beep(520, .1); beep(780, .15, .1);
 }
 function say(s, t = 1.6) { game.msg = s; game.msgT = t; }
 function mood(m, t = 1.6) { game.mood = m; game.moodT = t; }
@@ -214,22 +223,28 @@ function grab() {
   if (!game || game.st !== 'aim' || game.prizeT > .3) return;
   game.st = 'down'; game.coins--; game.vx = game.vz = 0; $('grab').disabled = true; beep(420, .2);
 }
-function nudge(dir, sign) { if (game && game.st === 'aim') game[dir] += sign * .012; }      // 톡 한 번 = 약 2픽셀
+function nudge(dir, sign) { if (game && game.st === 'aim') game[dir] += sign * (dir === 'x' ? .011 : .015); }      // 톡 한 번 = 어느 방향이든 약 2픽셀
 
-function under() { let best = null, bd = REACH; for (const d of dolls) if (!d.held && d.h < .05) { const q = dist(d, game); if (q < bd) { bd = q; best = d; } } return [best, bd]; }
-function closeClaw() {
-  const [d, q] = under();
-  if (!d) { say(['앗, 허공을 잡았어!', '조금 빗나갔어!'][Math.random() * 2 | 0]); mood(-1); return; }
-  const grip = (1 - q / REACH) * 1.3 - DOLLS[d.k].w + (Math.random() - .5) * .12;
-  if (grip < .2) {                   // 스치기만 함: 인형이 밀려남
-    const m = q || .01; d.x += (d.x - game.x) / m * .05; d.z += (d.z - game.z) / m * .05; d.wob = 1; settle(30); say('아깝다! 스쳤어'); mood(-1); return;
-  }
-  d.held = true; game.hold = d; d.tilt = Math.max(-.35, Math.min(.35, (d.x - game.x) * 3)); d.wob = .5; beep(620, .1);
-  game.slip = grip > .5 ? null : Math.random() < .5 ? { st: 'up', at: .4 + Math.random() * .4 } : { st: 'carry', at: .15 + Math.random() * .7 };
+const tip = () => ({ x: game.x + game.ox, z: game.z + game.oz });   // 흔들림까지 더한 실제 집게 끝
+function under() {                   // 집게가 가장 먼저 닿는 (맨 위) 인형
+  const c = tip(); let best = null, top = -9;
+  for (const d of dolls) { const q = dist(d, c); if (d.held || q >= REACH || inHole(d.x, d.z)) continue; const v = d.h - q * .6; if (v > top) { top = v; best = d; } }
+  return [best, best ? dist(best, c) : 9];
 }
-function letGo() { const d = game.hold; if (!d) return; d.held = false; d.vh = 0; game.hold = null; game.slip = null; }
+function closeClaw() {
+  const [d, q] = under(), c = tip();
+  if (!d) { say(['앗, 허공을 잡았어!', '조금 빗나갔어!'][Math.random() * 2 | 0]); mood(-1); return; }
+  const i = dolls.indexOf(d), over = dolls.filter((b, j) => j > i && dist(b, d) < LAP * .8).length;   // 위에 얹힌 인형 수
+  const grip = (1 - q / REACH) * 1.15 - DOLLS[d.k].w - lying(d) * .1 - over * .15 + (Math.random() - .5) * .16;
+  if (grip < .4) {                   // 스치기만 함: 인형이 밀려남
+    const m = q || .01; d.x += (d.x - c.x) / m * .05; d.z += (d.z - c.z) / m * .05; fence(d); d.wob = 1; rebase(); d.h = Math.max(d.h, d.base); say(over ? '다른 인형에 깔렸어!' : '아깝다! 스쳤어'); mood(-1); return;
+  }
+  d.held = true; game.hold = d; d.wob = .5; rebase(); for (const b of dolls) if (b.h > b.base + .01) b.wob = .6; beep(620, .1);
+  game.slip = grip > .8 ? null : Math.random() < .5 ? { st: 'up', at: .5 + Math.random() * .35 } : { st: 'carry', at: .1 + Math.random() * .75 };
+}
+function letGo() { const d = game.hold; if (!d) return; d.held = false; d.vh = 0; game.hold = null; game.slip = null; if (!inHole(d.x, d.z)) fence(d); toTop(d); rebase(); }
 function win(d) {
-  dolls.splice(dolls.indexOf(d), 1); const D0 = DOLLS[d.k], isNew = !book[d.k];
+  dolls.splice(dolls.indexOf(d), 1); rebase(); const isNew = !book[d.k];
   book[d.k] = (book[d.k] || 0) + 1; try { localStorage.setItem(KEY, JSON.stringify(book)); } catch (_) {}
   game.won.push(d.k); game.prize = { k: d.k, isNew }; game.prizeT = 2; mood(1, 2.2);
   [523, 659, 784, 1047].forEach((f, i) => beep(f, .16, i * .1)); if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
@@ -239,17 +254,18 @@ const toward = (a, b, s) => Math.abs(b - a) <= s ? b : a + Math.sign(b - a) * s;
 function update(dt) {
   const g = game; clock += dt; g.t += dt; g.msgT -= dt; g.moodT -= dt; g.prizeT -= dt;
   if (g.moodT <= 0) g.mood = 0;
-  const ox = g.x;
+  const px = g.x, pz = g.z, aiming = g.st === 'aim';
   if (g.st === 'aim') {
     if (g.prizeT <= 0) g.left -= dt;
     const ax = (keys.R ? 1 : 0) - (keys.L ? 1 : 0), az = (keys.D ? 1 : 0) - (keys.U ? 1 : 0);
     // 꾹 누르고 있으면 천천히 빨라짐
-    for (const [a, v] of [[ax, 'vx'], [az, 'vz']]) { if (!a) g[v] = 0; else { if (g[v] * a < 0) g[v] = 0; g[v] = a * Math.min(.75, Math.abs(g[v]) + .9 * dt); } }
-    g.x += g.vx * dt; g.z += g.vz * dt * .8;
+    for (const [a, v] of [[ax, 'vx'], [az, 'vz']]) { if (!a) g[v] = 0; else { if (g[v] * a < 0) g[v] = 0; g[v] = a * Math.min(.7, Math.abs(g[v]) + .8 * dt); } }
+    g.x += g.vx * dt; g.z += g.vz * dt * 1.2;
     g.x = Math.max(-.92, Math.min(.92, g.x)); g.z = Math.max(.03, Math.min(.97, g.z));
     if (g.left <= 0) grab();
   } else if (g.st === 'down') {
-    g.h = toward(g.h, HANG, .55 * dt); if (g.h === HANG) { g.st = 'close'; g.t = 0; }
+    const [d] = under(), floor = HANG + (d ? Math.max(0, d.h) : 0);
+    g.h = Math.max(floor, g.h - .55 * dt); if (g.h <= floor + .001) { g.st = 'close'; g.t = 0; }
   } else if (g.st === 'close') {
     g.open = Math.max(.12, 1 - g.t * 2.2); if (g.t > .55) { closeClaw(); g.st = 'up'; }
   } else if (g.st === 'up') {
@@ -259,30 +275,33 @@ function update(dt) {
     if (d <= s) { g.x = HOME.x; g.z = HOME.z; g.st = 'open'; g.t = 0; letGo(); } else { g.x += dx / d * s; g.z += dz / d * s; }
   } else if (g.st === 'open') {
     g.open = Math.min(1, g.open + dt * 3);
-    if (g.t > .9 && !dolls.some(d => d.h > 0 || d.vh)) {
+    if (g.t > .9 && !dolls.some(d => d.vh)) {
       if (g.coins <= 0) { if (g.prizeT <= .2) return end(); }
-      else { g.st = 'aim'; g.left = 30; $('grab').disabled = false; }
+      else { g.st = 'aim'; g.left = 20; $('grab').disabled = false; }
     }
   }
-  g.sway += ((g.x - ox) / dt * -.22 - g.sway) * Math.min(1, dt * 6);
+  // 집게는 줄에 매달려 있어서 움직이다 멈추면 흔들림
+  for (const [o, w, v, p] of [['ox', 'wx', (g.x - px) / dt, 'pvx'], ['oz', 'wz', (g.z - pz) / dt, 'pvz']]) {
+    g[w] -= (v - (g[p] || 0)) * .55; g[p] = v; g[w] += (-30 * g[o] - 1.5 * g[w]) * dt; g[o] += g[w] * dt;
+  }
   if (g.hold) {
-    const d = g.hold; d.x = toward(d.x, g.x, .2 * dt); d.z = toward(d.z, g.z, .2 * dt);
-    if (g.st === 'carry') { d.x = g.x; d.z = g.z; }
+    const d = g.hold, c = tip(); d.x = toward(d.x, c.x, .8 * dt); d.z = toward(d.z, c.z, .8 * dt); d.tilt *= Math.exp(-dt * .8);
     d.h = Math.max(0, g.h - HANG);
     const s = g.slip;
     if (s && s.st === g.st && (g.st === 'up' ? g.h > s.at : 1 - Math.hypot(HOME.x - g.x, HOME.z - g.z) / g.path > s.at)) { d.wob = 1; letGo(); say('으악, 미끄러졌어!'); mood(-1, 2); beep(260, .3); }
   }
   for (const d of [...dolls]) {
     d.wob = Math.max(0, d.wob - dt);
-    if (d.held || (d.h <= 0 && !inHole(d.x, d.z))) continue;
+    if (d.held) continue;
+    if (d.h <= d.base) { d.h = d.base; d.vh = 0; continue; }
     d.vh -= 2.6 * dt; d.h += d.vh * dt;
     if (inHole(d.x, d.z)) { if (d.h < -.22) win(d); }
-    else if (d.h <= 0) { d.h = 0; d.vh = 0; d.wob = .7; settle(60); beep(170, .1); }
+    else if (d.h <= d.base) { if (d.vh < -.5) { d.wob = .7; beep(170, .1); } d.h = d.base; d.vh = 0; }
   }
 }
 function end() {
   const g = game; game = null; const n = g.won.length, pts = g.won.reduce((a, k) => a + DOLLS[k].p, 0);
-  const [t, l] = n >= 8 ? ['뽑기의 신', '사장님이 울고 가시겠어!'] : n >= 5 ? ['뽑기 고수', '손끝이 예사롭지 않은데?'] : n >= 2 ? ['뽑기 유망주', '감 잡았어! 한 판 더?'] : ['뽑기 새내기', '과녁을 발밑에 딱 맞춰 봐!'];
+  const [t, l] = n >= 8 ? ['뽑기의 신', '사장님이 울고 가시겠어!'] : n >= 5 ? ['뽑기 고수', '손끝이 예사롭지 않은데?'] : n >= 2 ? ['뽑기 유망주', '감 잡았어! 한 판 더?'] : ['뽑기 새내기', '흔들림이 멈추면 배 한가운데를 노려 봐!'];
   $('endTitle').innerHTML = `<em>${t}</em>`; $('endRes').innerHTML = `동전 10개로 <b>${n}개</b> 뽑았어요 · <b>${pts}점</b><br>주전이: “${l}”`;
   const c = {}; g.won.forEach(k => c[k] = (c[k] || 0) + 1); grid($('endGrid'), Object.keys(c).map(Number), c); open('endScr');
 }
@@ -301,13 +320,14 @@ function open(id) { closeAll(); $(id).classList.remove('hide'); $(id).scrollTop 
 function text(s, x, y, size, color, align = 'center', line) { ctx.font = `900 ${size}px -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`; ctx.textAlign = align; if (line) { ctx.lineWidth = 6; ctx.lineJoin = 'round'; ctx.strokeStyle = line; ctx.strokeText(s, x, y); } ctx.fillStyle = color; ctx.fillText(s, x, y); }
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function poly(fill, ...p) { ctx.beginPath(); p.forEach(q => ctx.lineTo(...q)); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
+const mid = d => 38 - 12 * lying(d);         // 인형 배의 높이
 function drawDoll(d) {
   const [x, y] = pt(d.x, d.z, d.h), s = sc(d.z);
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.translate(0, -40); ctx.rotate(d.tilt + Math.sin(clock * 22) * d.wob * .13 + (d.held ? game.sway * .5 : 0)); ctx.translate(0, 40); DOLLS[d.k].draw(ctx); ctx.restore();
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.translate(0, -mid(d)); ctx.rotate(d.tilt + Math.sin(clock * 22) * d.wob * .13 - (d.held ? game.ox * 2 : 0)); ctx.translate(0, 40); DOLLS[d.k].draw(ctx); ctx.restore();
 }
-function shadow(d) { if (inHole(d.x, d.z)) return; const [x, y] = pt(d.x, d.z), s = sc(d.z); ctx.fillStyle = 'rgba(40,30,80,.22)'; ctx.beginPath(); ctx.ellipse(x, y, 29 * s, 9 * s, 0, 0, 7); ctx.fill(); }
+function shadow(d) { if (inHole(d.x, d.z) || (!d.held && d.base > .02)) return; const [x, y] = pt(d.x, d.z), s = sc(d.z); ctx.fillStyle = 'rgba(40,30,80,.22)'; ctx.beginPath(); ctx.ellipse(x, y, 29 * s, 9 * s, 0, 0, 7); ctx.fill(); }
 function drawClaw(front) {
-  const g = game, s = sc(g.z), [x, y] = pt(g.x, g.z, g.h), [, top] = pt(g.x, g.z, 1), off = Math.sin(g.sway) * 16;
+  const g = game, c = tip(), s = sc(c.z), [x0, y] = pt(c.x, c.z, g.h), [x, top] = pt(g.x, g.z, 1), off = x0 - x;
   const prong = a => {
     const w = (12 + 25 * g.open) * a;
     line(ctx, '#7d8597', 5.5 * s, k => { k.moveTo(x + off, y); k.quadraticCurveTo(x + off + w * 1.5 * s, y + 8 * s, x + off + w * 1.25 * s, y + 34 * s); k.lineTo(x + off + w * .85 * s, y + 46 * s); });
@@ -320,12 +340,11 @@ function drawClaw(front) {
   prong(-1); prong(1);
   ctx.fillStyle = '#dfe4ef'; ctx.strokeStyle = '#6a7285'; ctx.lineWidth = 2; rr(x + off - 13 * s, y - 18 * s, 26 * s, 24 * s, 7 * s); ctx.fill(); ctx.stroke();
 }
-function drawMark() {                 // 바닥 과녁
+function drawMark() {                 // 집게 바로 아래 닿을 곳에 찍히는 레이저 점
   const g = game; if (g.st !== 'aim' && g.st !== 'down') return;
-  const [x, y] = pt(g.x, g.z), s = sc(g.z), [, y2] = pt(g.x, g.z, g.h);
-  ctx.setLineDash([3, 7]); line(ctx, 'rgba(226,42,28,.55)', 2, k => { k.moveTo(x, y2 + 40 * s); k.lineTo(x, y); }); ctx.setLineDash([]);
-  line(ctx, '#fff', 5, k => k.ellipse(x, y, 17 * s, 7 * s, 0, 0, 7)); line(ctx, '#e22a1c', 2.6, k => k.ellipse(x, y, 17 * s, 7 * s, 0, 0, 7));
-  ctx.fillStyle = '#e22a1c'; ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill();
+  const c = tip(), [d] = under(), s = sc(c.z), [x, y0] = pt(c.x, c.z, d ? d.h : 0), y = y0 - (d ? mid(d) * s : 0), y2 = pt(c.x, c.z, g.h)[1] + 8 * s;
+  if (y > y2) { ctx.setLineDash([3, 6]); line(ctx, 'rgba(226,42,28,.6)', 2, k => { k.moveTo(x, y2); k.lineTo(x, y); }); ctx.setLineDash([]); }
+  ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fillStyle = '#e22a1c'; ctx.fill();
 }
 function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, CW, CH); if (!game) return;
@@ -337,16 +356,16 @@ function draw() {
   ctx.fillStyle = '#d5eef5'; for (let i = 0; i < 12; i++) { const q = pt(-.85 + (i % 6) * .34, 0, i < 6 ? .72 : .42); ctx.beginPath(); ctx.arc(q[0] + (i < 6 ? 0 : 18), q[1], 6, 0, 7); ctx.fill(); }
   // 나오는 구멍
   const h = [pt(-1, HOLE.z), pt(HOLE.x, HOLE.z), pt(HOLE.x, 1), pt(-1, 1)]; poly('#3a2b4d', ...h);
-  const falling = dolls.filter(q => !q.held && inHole(q.x, q.z) && q.h < .1), rest = dolls.filter(q => !falling.includes(q)).sort((p, q) => p.z - q.z);
+  const falling = dolls.filter(q => !q.held && inHole(q.x, q.z) && q.h < .1), list = dolls.filter(q => !falling.includes(q)).sort((p, q) => p.z + p.h * 2.2 - q.z - q.h * 2.2);
   if (falling.length) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 400, 411); ctx.clip(); falling.forEach(drawDoll); ctx.restore(); }
-  rest.forEach(q => { if (!(q.held && inHole(q.x, q.z))) shadow(q); });
+  list.forEach(q => { if (!(q.held && inHole(q.x, q.z))) shadow(q); });
   let gate = false, claw = false;
   const drawGate = () => { gate = true; poly('rgba(255,255,255,.38)', h[1], h[2], pt(HOLE.x, 1, .13), pt(HOLE.x, HOLE.z, .13)); line(ctx, '#fff', 3, k => { k.moveTo(...pt(-1, HOLE.z, .13)); k.lineTo(...pt(HOLE.x, HOLE.z, .13)); k.lineTo(...pt(HOLE.x, 1, .13)); }); };
   const doClaw = () => { claw = true; drawClaw(false); if (g.hold) drawDoll(g.hold); drawClaw(true); };
-  for (const q of rest) {
+  for (const q of list) {
     if (q.held) continue;
     if (!gate && q.z > HOLE.z) drawGate();
-    if (!claw && q.z > g.z + .02) doClaw();
+    if (!claw && q.z > tip().z + .1 && q.h < g.h - .1) doClaw();
     drawDoll(q);
   }
   if (!gate) drawGate(); if (!claw) doClaw(); drawMark();
